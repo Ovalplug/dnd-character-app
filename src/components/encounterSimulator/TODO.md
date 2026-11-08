@@ -80,7 +80,7 @@
 
 ### 6.1: Add attackDetails types to emulatorTyping.ts
 
-- [ ] Add AttackDetails interface:
+- [x] Add AttackDetails interface:
   ```typescript
   interface AttackDetails {
     type: 'melee' | 'ranged' | 'spell' | 'ability';
@@ -92,95 +92,95 @@
     inflictsConditions?: Array<{ condition: string; save?: string; escape?: number | null }>;
   }
   ```
-- [ ] Add ParsedAttackWithDetails interface extending ParsedAttack with attackDetails field
-- [ ] Export new types from emulatorTyping.ts
+- [x] Add ParsedAttackWithDetails interface extending ParsedAttack with attackDetails field
+- [x] Export new types from emulatorTyping.ts
 
 ### 6.2: Update MonsterParser to consume attackDetails
 
-- [ ] Add parseAttackDetails() method in MonsterParser to extract structured data from JSON attackDetails field
-- [ ] Modify parseAttackFromText() to fall back to attackDetails when regex fails
-- [ ] Update parseMonsterProfile() to populate attacks from BOTH text parsing AND attackDetails
-- [ ] Add parseConditionsFromAttackDetails() to extract condition info (grappled, restrained, charmed, etc.)
-- [ ] Priority: attackDetails > text regex (structured data is ground truth)
+- [x] Add parseAttackDetails() method in MonsterParser to extract structured data from JSON attackDetails field
+- [x] Modify parseAttackFromText() to fall back to attackDetails when regex fails
+- [x] Update parseMonsterProfile() to populate attacks from BOTH text parsing AND attackDetails
+- [x] Add parseConditionsFromAttackDetails() to extract condition info (grappled, restrained, charmed, etc.)
+- [x] Priority: attackDetails > text regex (structured data is ground truth)
 
 ### 6.3: Enhance ActionCandidate interface
 
-- [ ] Add damageType support for multiple damage types (array or primary)
-- [ ] Add inflictsCondition field to ActionCandidate
-- [ ] Add isAreaAttack flag
-- [ ] Add attackType ('melee' | 'ranged' | 'spell' | 'ability')
-- [ ] Add targetCount for multi-target attacks
+- [x] Add damageType support for multiple damage types (array or primary)
+- [x] Add inflictsCondition field to ActionCandidate
+- [x] Add isAreaAttack flag
+- [x] Add attackType ('melee' | 'ranged' | 'spell' | 'ability')
+- [x] Add targetCount for multi-target attacks
 
 ### 6.4: Improve action scoring with attackDetails
 
-- [ ] **Save-based attack scoring**: When attackDetails.save exists, calculate expected damage with:
+- [x] **Save-based attack scoring**: When attackDetails.save exists, calculate expected damage with:
   - Full damage on failed save (50% chance avg)
   - Half damage on success (if halfDamageOnSuccess=true)
   - Condition bonus when inflictsConditions present
-- [ ] **Condition priority scoring**: Boost score when attack inflicts:
+- [x] **Condition priority scoring**: Boost score when attack inflicts:
   - Grappled: +3 (removes movement, easy to hit)
   - Restrained: +5 (attackers have advantage)
   - Prone: +2 (ranged advantage, melee disadvantage)
   - Charmed: +4 (turns ally against enemies)
   - Stunned/Paralyzed: +8 (auto-crit on hits)
   - Blinded: +2 (attackers have advantage)
-- [ ] **Area attack scoring**: For targets: -1 or targets: 'all':
+- [x] **Area attack scoring**: For targets: -1 or targets: 'all':
   - Count alive enemies in area radius
   - Score = (avg damage per target × enemy count)
   - Prefer AoE when multiple enemies clustered
-- [ ] **Multi-damage scoring**: When damage array has multiple entries (e.g., greatsword 1d8+3 / 1d10+3):
+- [x] **Multi-damage scoring**: When damage array has multiple entries (e.g., greatsword 1d8+3 / 1d10+3):
   - Use highest damage option in scoring
   - Track both options in ActionCandidate for actual execution
 
 ### 6.5: Execute save-based attacks
 
-- [ ] Add executeSaveAttack() method in SimulationEngine:
+- [x] Add executeSaveAttack() method in SimulationEngine:
   - Takes caster, action, list of targets
   - Rolls save for each target
   - Applies damage (full/half based on save)
   - Applies conditions from inflictsConditions on failed save
   - Returns TurnResult with per-target results
-- [ ] Integrate into executeTurn() alongside existing executeAttack()
-- [ ] Handle targets: -1 (all enemies in area) and targets: 'all'
+- [x] Integrate into executeTurn() alongside existing executeAttack()
+- [x] Handle targets: -1 (all enemies in area) and targets: 'all'
 
 ### 6.6: Execute condition-inflicting attacks
 
-- [ ] When executing an attack with inflictsConditions:
+- [x] When executing an attack with inflictsConditions:
   - Roll save if condition has save: 'CON' etc.
   - Apply condition on failed save
   - Set escape DC from attackDetails escape value
-- [ ] Update CombatResolver.resolveAttack() to accept condition info
-- [ ] Update CombatResolver.resolveSave() to handle inflictsConditions
+- [x] Update CombatResolver.resolveAttack() to accept condition info
+- [x] Update CombatResolver.resolveSave() to handle inflictsConditions
 
 ### 6.7: AI decision-making improvements
 
-- [ ] Prefer attacks that inflict conditions over pure damage when:
+- [x] Prefer attacks that inflict conditions over pure damage when:
   - Target has high HP (damage won't kill fast)
   - Condition removes a key ability (grapple → no movement)
-- [ ] Prefer AoE attacks when 2+ enemies within area
-- [ ] Prefer save DC attacks over attack roll attacks when:
+- [x] Prefer AoE attacks when 2+ enemies within area
+- [x] Prefer save DC attacks over attack roll attacks when:
   - Target save modifier is low
   - Save DC > target's save + proficiency
-- [ ] Use attackDetails.type to determine attack category for role-based AI
+- [x] Use attackDetails.type to determine attack category for role-based AI
 
 ### 6.8: Multi-damage option handling
 
-- [ ] Some monsters have multiple damage expressions (e.g., Longsword: 1d8+3 slashing / 1d10+3 slashing)
-- [ ] Parse into separate attack variants in ParsedAttack
-- [ ] AI selects highest expected damage option
-- [ ] Record which variant was used in TurnResult
+- [x] Some monsters have multiple damage expressions (e.g., Longsword: 1d8+3 slashing / 1d10+3 slashing)
+- [x] Parse into separate attack variants in ParsedAttack
+- [x] AI selects highest expected damage option
+- [x] Record which variant was used in TurnResult
 
 ### 6.9: Unparseable attack fallback
 
-- [ ] 32% of attacks still lack attackDetails (Multiattack prose, edge cases)
-- [ ] Add parseMultiattackProse() to extract individual attacks from Multiattack text
-- [ ] Use parseAttackFromText() regex fallback for remaining text entries
-- [ ] Log monsters with 0 parseable attacks for manual review
+- [x] 32% of attacks still lack attackDetails (Multiattack prose, edge cases)
+- [x] Add parseMultiattackProse() to extract individual attacks from Multiattack text
+- [x] Use parseAttackFromText() regex fallback for remaining text entries
+- [x] Log monsters with 0 parseable attacks for manual review
 
 ### 6.10: Testing & verification
 
-- [ ] Verify 5+ monsters with attackDetails parse correctly (Ancient Deep Crow, etc.)
-- [ ] Verify save-based attacks resolve with correct DC and damage
-- [ ] Verify condition application works for grappled, restrained, charmed
-- [ ] Verify area attacks hit correct number of targets
-- [ ] Verify scoring prefers condition-inflicting attacks when beneficial
+- [x] Verify 5+ monsters with attackDetails parse correctly (Ancient Deep Crow, etc.)
+- [x] Verify save-based attacks resolve with correct DC and damage
+- [x] Verify condition application works for grappled, restrained, charmed
+- [x] Verify area attacks hit correct number of targets
+- [x] Verify scoring prefers condition-inflicting attacks when beneficial

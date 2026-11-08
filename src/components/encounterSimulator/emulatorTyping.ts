@@ -130,6 +130,22 @@ export interface ParsedAttack {
   damageOptions?: Array<{ expression: string; type: string }>;
 }
 
+export interface ParsedAttackWithDetails extends ParsedAttack {
+  attackDetails: AttackDetails;
+}
+
+export interface AttackDamageOption {
+  type: string;
+  damage: string;
+  when?: string;
+}
+
+export interface AttackConditionInflict {
+  condition: string;
+  save?: string;
+  escape?: number | null;
+}
+
 /**
  * Structured attack data from bestiary JSON attackDetails field.
  * Represents a single attack action with full mechanical detail.
@@ -144,11 +160,11 @@ export interface AttackDetails {
   /** Number of targets: 1=single, -1=all in area, 'all'=entire enemy team. */
   targets: number | -1 | 'all';
   /** Damage expressions with type and when (failure/success). */
-  damage: Array<{ type: string; damage: string; when?: string }>;
+  damage: AttackDamageOption[];
   /** Saving throw for save-based attacks. */
   save?: { dc: number; ability: string };
   /** Conditions inflicted on failed save. */
-  inflictsConditions?: Array<{ condition: string; save?: string; escape?: number | null }>;
+  inflictsConditions?: AttackConditionInflict[];
 }
 
 export interface ParsedMonsterProfile {
@@ -185,7 +201,8 @@ export interface ActionCandidate {
     dailySpellKey?: string;
   };
   damageExpression?: string;
-  damageType?: string;
+  damageType?: string | string[];
+  damageTypes?: string[];
   attackBonus?: number;
   score: number;
   hasSave?: boolean;
@@ -198,7 +215,7 @@ export interface ActionCandidate {
   /** Number of targets for this attack. */
   targetCount?: number;
   /** Conditions this attack inflicts on target. */
-  inflictsConditions?: Array<{ condition: string; save?: string; escape?: number | null }>;
+  inflictsConditions?: AttackConditionInflict[];
   /** Damage options for attacks with multiple expressions. */
   damageOptions?: Array<{ expression: string; type: string }>;
 }

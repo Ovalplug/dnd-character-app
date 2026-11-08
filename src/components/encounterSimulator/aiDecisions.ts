@@ -90,6 +90,35 @@ export class AIDecisionMaker {
       score += candidate.expectedDamage * 0.5;
     }
 
+    if (candidate.saveDC && candidate.saveDC > 0) {
+      score += Math.min(candidate.saveDC * 0.4, 6);
+    }
+
+    if (candidate.isAreaAttack) {
+      score += 4 + (candidate.targetCount && candidate.targetCount > 1 ? candidate.targetCount * 1.5 : 0);
+    }
+
+    if (candidate.inflictsConditions?.length) {
+      score += candidate.inflictsConditions.reduce((total, condition) => {
+        if (condition.condition.toLowerCase().includes('grappled')) return total + 3;
+        if (condition.condition.toLowerCase().includes('restrained')) return total + 5;
+        if (condition.condition.toLowerCase().includes('prone')) return total + 2;
+        if (condition.condition.toLowerCase().includes('charmed')) return total + 4;
+        if (
+          condition.condition.toLowerCase().includes('stunned') ||
+          condition.condition.toLowerCase().includes('paralyzed')
+        ) {
+          return total + 8;
+        }
+        if (condition.condition.toLowerCase().includes('blinded')) return total + 2;
+        return total + 1;
+      }, 0);
+    }
+
+    if (candidate.damageOptions && candidate.damageOptions.length > 1) {
+      score += 1.5;
+    }
+
     // Enhanced healing logic with threshold-based scoring
     if (candidate.expectedHealing && candidate.expectedHealing > 0) {
       score += this.scoreHealingAction(candidate, combatant, state, roleWeights);

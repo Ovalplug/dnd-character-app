@@ -216,6 +216,20 @@ export class SimulationEngine {
       this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
     } else {
       const profile = combatant.profile;
+      const liveEnemies = this.state.combatants.filter(
+        c => c.team !== combatant.team && this.combatResolver.isAlive(c)
+      );
+
+      const isSaveAttack =
+        !!selectedCandidate.saveDC ||
+        !!selectedCandidate.hasSave ||
+        !!selectedCandidate.inflictsConditions?.some(condition => condition.save);
+
+      if (selectedCandidate.type === 'attack' && isSaveAttack) {
+        const turnResult = this.executeSaveAttack(combatant, selectedCandidate, liveEnemies);
+        this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
+        return;
+      }
 
       // Check for flanking: apply flanking conditions to enemies adjacent to allies
       this.applyFlanking(combatant);
@@ -367,8 +381,24 @@ export class SimulationEngine {
             Math.min(0.95, (21 - Math.max(0, targetAC - attack.attackBonus)) / 20)
           );
           const avgDmg = this.diceRoller.averageDamage(attack.damageExpression);
-          const expectedDmg = hitChance * avgDmg;
           const ad = attack.attackDetails;
+          const saveBasedDamage = ad?.save
+            ? avgDmg * 0.75 + (ad.inflictsConditions?.length ? 2 : 0)
+            : avgDmg;
+          const conditionBonus = (ad?.inflictsConditions ?? []).reduce((total, condition) => {
+            const normalized = condition.condition.toLowerCase();
+            if (normalized.includes('grappled')) return total + 3;
+            if (normalized.includes('restrained')) return total + 5;
+            if (normalized.includes('prone')) return total + 2;
+            if (normalized.includes('charmed')) return total + 4;
+            if (normalized.includes('stunned') || normalized.includes('paralyzed')) return total + 8;
+            if (normalized.includes('blinded')) return total + 2;
+            return total + 1;
+          }, 0);
+          const areaMultiplier = ad && (ad.targets === -1 || ad.targets === 'all') ? 2 : 1;
+          const expectedDmg = hitChance * (ad?.save ? saveBasedDamage : avgDmg) * areaMultiplier;
+          const damageTypes = attack.damageOptions?.map(option => option.type) ?? [attack.damageType];
+
           candidates.push({
             type: 'attack',
             name: attack.name,
@@ -376,8 +406,9 @@ export class SimulationEngine {
             expectedDamage: expectedDmg,
             damageExpression: attack.damageExpression,
             damageType: attack.damageType,
+            damageTypes,
             attackBonus: attack.attackBonus,
-            score: expectedDmg,
+            score: expectedDmg + conditionBonus,
             attackType: ad ? ad.type : undefined,
             isAreaAttack: ad && (ad.targets === -1 || ad.targets === 'all'),
             targetCount: ad
@@ -395,6 +426,7 @@ export class SimulationEngine {
               | 'wis'
               | 'cha'
               | undefined,
+            hasSave: !!ad?.save,
           });
         }
       }
@@ -650,7 +682,9 @@ export class SimulationEngine {
         Math.floor(((combatant.monster.dex || 10) - 10) / 2)
       ) + (combatant.profile?.proficiencyBonus ?? 2);
     const damageExpr = action.damageExpression ?? '1d6';
-    const damageType = action.damageType ?? 'bludgeoning';
+    const damageType = Array.isArray(action.damageType)
+      ? action.damageType[0] ?? 'bludgeoning'
+      : action.damageType ?? 'bludgeoning';
 
     // Determine if this is a ranged attack — prefer attackDetails type
     const isRanged =
@@ -739,6 +773,82 @@ export class SimulationEngine {
     };
   }
 
+  private executeSaveAttack(
+    combatant: SimulatorCombatant,
+    action: ActionCandidate,
+    enemies: SimulatorCombatant[]
+  ): TurnResult {
+    const candidateTargets = action.isAreaAttack
+      ? enemies
+      : action.targetIndex !== undefined
+      ? [this.state.combatants[action.targetIndex] as SimulatorCombatant].filter(Boolean)
+      : enemies;
+
+    if (candidateTargets.length === 0) {
+      return {
+        events: [`No valid target for ${action.name}`],
+        combatantUpdates: [],
+        actionExecuted: false,
+      };
+    }
+
+    const saveDC = action.saveDC ?? 10;
+    const saveAbility = action.saveAbility ?? 'dex';
+    const damageExpr = action.damageExpression ?? '1d6';
+    const condition = action.inflictsConditions?.[0];
+    const saveResults = this.combatResolver.resolveSave(
+      combatant,
+      candidateTargets,
+      saveDC,
+      damageExpr,
+      saveAbility as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha',
+      true,
+      condition?.condition,
+      condition?.escape ?? 1
+    );
+
+    for (const target of candidateTargets) {
+      const result = saveResults.find(r => r.targetName === target.getName());
+      if (condition && (!result || !result.succeeded)) {
+        this.combatResolver.applyCondition(
+          target,
+          condition.condition,
+          condition.escape ?? 1,
+          combatant.getName()
+        );
+      }
+    }
+
+    const totalDamage = saveResults.reduce((sum, result) => sum + result.finalDamage, 0);
+    const events = saveResults.map(
+      result =>
+        `${combatant.getName()} uses ${action.name} on ${result.targetName}` +
+        (result.succeeded ? ' [save succeeded]' : ' [save failed]') +
+        (result.conditionApplied ? ` [${result.conditionApplied}]` : '') +
+        ` (${result.finalDamage} damage)`
+    );
+
+    return {
+      events,
+      combatantUpdates: [],
+      actionExecuted: true,
+      damageDealt: totalDamage,
+      saveResult: saveResults[0]
+        ? {
+            targetName: saveResults[0].targetName,
+            dc: saveResults[0].dc,
+            rolled: saveResults[0].rolled,
+            ability: saveResults[0].ability,
+            succeeded: saveResults[0].succeeded,
+            halfDamageOnSuccess: saveResults[0].halfDamageOnSuccess,
+            baseDamage: saveResults[0].baseDamage,
+            finalDamage: saveResults[0].finalDamage,
+            conditionApplied: saveResults[0].conditionApplied,
+          }
+        : undefined,
+    };
+  }
+
   private executeCastSpell(
     combatant: SimulatorCombatant,
     action: ActionCandidate,
@@ -771,7 +881,9 @@ export class SimulationEngine {
       }
     }
 
-    const dmgType = action.damageType ?? 'untyped';
+    const dmgType = Array.isArray(action.damageType)
+      ? action.damageType[0] ?? 'untyped'
+      : action.damageType ?? 'untyped';
     const damageExpr = action.damageExpression;
     const spellName = action.name.replace(/^Cast\s+/i, '');
 

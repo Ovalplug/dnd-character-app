@@ -294,42 +294,54 @@ export class MonsterParser {
         if (/^multiattack$/i.test(name)) {
           hasMultiattack = true;
 
-          // Parse named attack sequence: "one Bite attack and two Claw attacks"
-          const seqPattern = /(\w+)\s+(\w+)\s+attacks?/gi;
-          const seqMatches = [...text.matchAll(seqPattern)].filter(
-            m => numberWords.has((m[1] ?? '').toLowerCase()) || /^\d+$/.test(m[1] ?? '')
-          );
-
-          if (seqMatches.length > 0) {
-            multiattackSequence = [];
-            let total = 0;
-            for (const m of seqMatches) {
-              const countWord = m[1] ?? '1';
-              const attackName = m[2] ?? '';
-              const count = isNaN(Number(countWord))
-                ? this.wordToNumber(countWord)
-                : parseInt(countWord, 10);
-              multiattackSequence.push({ attackName, count });
-              total += count;
-            }
-            multiattackCount = total;
+          const parsedMultiattack = this.parseMultiattackProse(text);
+          if (parsedMultiattack.length > 0) {
+            multiattackSequence = parsedMultiattack;
+            multiattackCount = parsedMultiattack.reduce((sum, item) => sum + item.count, 0);
           } else {
-            // Fallback: simple total count
-            const countMatch = text.match(
-              /makes?\s+(?:up\s+to\s+)?(\w+|\d+)\s+(?:\w+\s+)?attacks?/i
+            const seqPattern = /(\w+)\s+(\w+)\s+attacks?/gi;
+            const seqMatches = [...text.matchAll(seqPattern)].filter(
+              m => numberWords.has((m[1] ?? '').toLowerCase()) || /^\d+$/.test(m[1] ?? '')
             );
-            if (countMatch) {
-              const word = countMatch[1] ?? '2';
-              multiattackCount = isNaN(Number(word)) ? this.wordToNumber(word) : parseInt(word, 10);
+
+            if (seqMatches.length > 0) {
+              multiattackSequence = [];
+              let total = 0;
+              for (const m of seqMatches) {
+                const countWord = m[1] ?? '1';
+                const attackName = m[2] ?? '';
+                const count = isNaN(Number(countWord))
+                  ? this.wordToNumber(countWord)
+                  : parseInt(countWord, 10);
+                multiattackSequence.push({ attackName, count });
+                total += count;
+              }
+              multiattackCount = total;
             } else {
-              multiattackCount = 2;
+              // Fallback: simple total count
+              const countMatch = text.match(
+                /makes?\s+(?:up\s+to\s+)?(\w+|\d+)\s+(?:\w+\s+)?attacks?/i
+              );
+              if (countMatch) {
+                const word = countMatch[1] ?? '2';
+                multiattackCount = isNaN(Number(word)) ? this.wordToNumber(word) : parseInt(word, 10);
+              } else {
+                multiattackCount = 2;
+              }
             }
           }
           continue;
         }
 
         const attack = this.parseAttackFromText(name, text, ad);
-        if (attack) attacks.push(attack);
+        if (attack) {
+          attacks.push(attack);
+        } else if (ad) {
+          const fallbackAttack = this.buildAttackFromDetails(name, ad);
+          if (fallbackAttack) {
+            attacks.push(fallbackAttack);
+          }
+        }
       }
     }
 
@@ -412,16 +424,80 @@ export class MonsterParser {
         : undefined,
     };
   }
+  parseConditionsFromAttackDetails(
+    attackDetails?: AttackDetails | null
+  ): Array<{ condition: string; save?: string; escape?: number | null }> {
+    if (!attackDetails?.inflictsConditions) return [];
+
+    return attackDetails.inflictsConditions.map(condition => ({
+      condition: condition.condition,
+      save: condition.save,
+      escape: condition.escape ?? null,
+    }));
+  }
+
+  parseMultiattackProse(text: string): Array<{ attackName: string; count: number }> {
+    const entries: Array<{ attackName: string; count: number }> = [];
+    const normalized = text.replace(/\s+/g, ' ').trim();
+    const patterns = [
+      /(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+([A-Za-z][A-Za-z'-]*)\s+attacks?/gi,
+      /(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+([A-Za-z][A-Za-z'-]*)\s+attack(?:es)?\s+and\s+/gi,
+    ];
+
+    for (const pattern of patterns) {
+      const matches = [...normalized.matchAll(pattern)];
+      for (const match of matches) {
+        const rawCount = match[1] ?? '1';
+        const parsedCount = Number(rawCount);
+        const count = Number.isNaN(parsedCount) ? this.wordToNumber(rawCount) : parsedCount;
+        const attackName = (match[2] ?? '').trim();
+        if (!attackName) continue;
+        entries.push({ attackName, count });
+      }
+    }
+
+    return entries;
+  }
+
+  private buildAttackFromDetails(name: string, attackDetails: AttackDetails): ParsedAttack | null {
+    if (!attackDetails) return null;
+
+    const primaryDamage = attackDetails.damage[0];
+    const damageExpression = primaryDamage?.damage ?? '1d6';
+    const damageType = primaryDamage?.type ?? 'bludgeoning';
+    const damageOptions = attackDetails.damage.length > 1
+      ? attackDetails.damage.map(d => ({ expression: d.damage, type: d.type }))
+      : undefined;
+
+    return {
+      name,
+      attackBonus: attackDetails.toHit ?? 0,
+      damageExpression,
+      damageType,
+      isRanged: attackDetails.type === 'ranged',
+      isMelee: attackDetails.type === 'melee',
+      reach: attackDetails.range,
+      range: attackDetails.range ? `${attackDetails.range} ft` : undefined,
+      attackDetails,
+      damageOptions,
+    };
+  }
+
   private parseAttackFromText(
     name: string,
     text: string,
     attackDetails?: AttackDetails | null
   ): ParsedAttack | null {
-    // Match "Melee Weapon Attack: +11 to hit" / "Ranged Spell Attack: +6 to hit"
+    // Match "Melee Weapon Attack: +11 to hit" / "Ranged Spell Attack: +6 to hit" 
     const attackTypeMatch = text.match(
       /(melee\s+or\s+ranged|melee|ranged)\s+(?:weapon|spell)\s+attack:\s*([+-]\d+)\s+to\s+hit/i
     );
-    if (!attackTypeMatch) return null;
+    if (!attackTypeMatch) {
+      if (attackDetails) {
+        return this.buildAttackFromDetails(name, attackDetails);
+      }
+      return null;
+    }
 
     const typeStr = (attackTypeMatch[1] ?? '').toLowerCase();
     const isMelee = typeStr.includes('melee');
@@ -493,6 +569,9 @@ export class MonsterParser {
   }
 
   private wordToNumber(word: string): number {
+    const numeric = Number(word);
+    if (!Number.isNaN(numeric)) return numeric;
+
     const map: Record<string, number> = {
       one: 1,
       two: 2,
@@ -505,7 +584,7 @@ export class MonsterParser {
       nine: 9,
       ten: 10,
     };
-    return map[word.toLowerCase()] ?? 2;
+    return map[word.toLowerCase()] ?? 1;
   }
 
   /**
