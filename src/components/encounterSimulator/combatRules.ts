@@ -201,17 +201,19 @@ export class CombatResolver {
     damageExpression: string = '8d6',
     savingThrowAbility: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha' = 'dex',
     halfDamageOnSuccess: boolean = true,
-    conditionOnFail?: string,
-    conditionDuration?: number
+    conditionOnFail?: string | string[],
+    conditionDuration?: number | number[]
   ): SpellSaveResult[] {
     const results: SpellSaveResult[] = [];
-
+    const conditions = Array.isArray(conditionOnFail)
+      ? conditionOnFail
+      : conditionOnFail
+      ? [conditionOnFail]
+      : [];
     for (const target of targets) {
       const abilityModifier = this.getAbilityModifier(target.monster, savingThrowAbility);
       const saveRoll = this.roller.rollD20(abilityModifier);
       const succeeded = saveRoll >= dc;
-
-      // Auto-fail on 1, auto-success on 20
 
       const isAutoSuccess = saveRoll === 20;
 
@@ -220,44 +222,49 @@ export class CombatResolver {
       let conditionApplied: string | undefined;
 
       if (isAutoSuccess || (succeeded && halfDamageOnSuccess)) {
-        // Success: take half damage (or full if halfDamageOnSuccess is false)
         if (halfDamageOnSuccess) {
           const resistance = this.checkResistance(target.monster, 'untyped');
           if (resistance === 'immune') {
             finalDamage = 0;
           } else if (resistance === 'resist') {
-            finalDamage = Math.ceil(baseDamage / 4); // half of half
+            finalDamage = Math.ceil(baseDamage / 4);
           } else {
             finalDamage = Math.ceil(baseDamage / 2);
           }
         }
       } else {
-        // Failed save: take full damage
         const resistance = this.checkResistance(target.monster, 'untyped');
         if (resistance === 'immune') {
           finalDamage = 0;
         } else if (resistance === 'resist') {
           finalDamage = Math.floor(baseDamage / 2);
         }
-        // Apply condition on failed save
-        if (conditionOnFail) {
-          // Remove flanking condition if target was flanked
-          const idx = target.conditions.findIndex(c => c.type === 'flanked' && c.duration > 0);
-          if (idx !== -1) {
-            target.removeCondition(idx);
+
+        if (conditions.length > 0) {
+          const applied: string[] = [];
+          for (let i = 0; i < conditions.length; i++) {
+            const condName = conditions[i];
+            const duration = Array.isArray(conditionDuration)
+              ? conditionDuration[i] ?? 1
+              : conditionDuration ?? 1;
+            if (!condName) continue;
+
+            const idx = target.conditions.findIndex(c => c.type === 'flanked' && c.duration > 0);
+            if (idx !== -1) {
+              target.removeCondition(idx);
+            }
+            this.applyCondition(target, condName, duration, caster.getName());
+            applied.push(condName);
           }
-          target.addCondition(
-            new Condition(conditionOnFail, conditionDuration ?? 1, caster.getName())
-          );
-          conditionApplied = conditionOnFail;
+          if (applied.length > 0) {
+            conditionApplied = applied.join(', ');
+          }
         }
       }
 
-      // Apply damage
       target.takeDamage(finalDamage);
       caster.totalDamageDealt += finalDamage;
 
-      // Check concentration break if target was concentrating
       if (finalDamage > 0 && target.concentratingOn) {
         target.checkConcentration(finalDamage, () => this.roller.rng());
       }

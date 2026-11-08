@@ -371,7 +371,7 @@ export class MonsterParser {
    * Extract structured AttackDetails from a monster action entry.
    * Returns null if no attackDetails field is present.
    */
-  private parseAttackDetails(entry: any): AttackDetails | null {
+  public parseAttackDetails(entry: any): AttackDetails | null {
     if (!entry || !entry.attackDetails) return null;
     const ad = entry.attackDetails;
     const abilityRaw = (ad.save?.ability || 'dex').toString().toLowerCase();

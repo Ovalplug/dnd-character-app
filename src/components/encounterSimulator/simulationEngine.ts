@@ -795,7 +795,7 @@ export class SimulationEngine {
     const saveDC = action.saveDC ?? 10;
     const saveAbility = action.saveAbility ?? 'dex';
     const damageExpr = action.damageExpression ?? '1d6';
-    const condition = action.inflictsConditions?.[0];
+    const conditions = action.inflictsConditions ?? [];
     const saveResults = this.combatResolver.resolveSave(
       combatant,
       candidateTargets,
@@ -803,19 +803,21 @@ export class SimulationEngine {
       damageExpr,
       saveAbility as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha',
       true,
-      condition?.condition,
-      condition?.escape ?? 1
+      conditions.map(condition => condition.condition),
+      conditions.map(condition => condition.escape ?? 1)
     );
 
     for (const target of candidateTargets) {
       const result = saveResults.find(r => r.targetName === target.getName());
-      if (condition && (!result || !result.succeeded)) {
-        this.combatResolver.applyCondition(
-          target,
-          condition.condition,
-          condition.escape ?? 1,
-          combatant.getName()
-        );
+      if (conditions.length > 0 && (!result || !result.succeeded)) {
+        for (const condition of conditions) {
+          this.combatResolver.applyCondition(
+            target,
+            condition.condition,
+            condition.escape ?? 1,
+            combatant.getName()
+          );
+        }
       }
     }
 

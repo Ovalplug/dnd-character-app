@@ -97,6 +97,9 @@ export const useSimulationStore = defineStore('simulation', () => {
   function clearCurrent(): void {
     currentSimulation.value = null;
     splitTestResults.value = null;
+    batchRuns.value = [];
+    isRunning.value = false;
+    currentProgress.value = 0;
     error.value = null;
   }
 

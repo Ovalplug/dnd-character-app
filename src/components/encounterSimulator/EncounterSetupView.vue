@@ -135,13 +135,18 @@
             <h3 class="encounter-setup__split-title">
               Batch Statistics ({{ batchStats.totalRuns }} simulations)
             </h3>
-            <button
-              class="btn btn--secondary"
-              @click="downloadCSV"
-              title="Download statistics as CSV"
-            >
-              ⬇ Download CSV
-            </button>
+            <div class="encounter-setup__result-actions">
+              <button class="btn btn--secondary" @click="resetSimulationResults">
+                Reset Results
+              </button>
+              <button
+                class="btn btn--secondary"
+                @click="downloadCSV"
+                title="Download statistics as CSV"
+              >
+                ⬇ Download CSV
+              </button>
+            </div>
           </div>
 
           <div class="encounter-setup__batch-summary">
@@ -359,7 +364,12 @@
         </div>
 
         <div v-else-if="splitResults" class="encounter-setup__results">
-          <h3 class="encounter-setup__split-title">Split Test Results (3 Resource Modes)</h3>
+          <div class="encounter-setup__batch-header">
+            <h3 class="encounter-setup__split-title">Split Test Results (3 Resource Modes)</h3>
+            <button class="btn btn--secondary" @click="resetSimulationResults">
+              Reset Results
+            </button>
+          </div>
           <div class="encounter-setup__split-grid">
             <div
               v-for="(result, mode) in splitResults"
@@ -539,6 +549,22 @@
   });
   const simulationError = computed(() => simulationStore.error);
 
+  watch(
+    [mapConfig, alliesConfig, enemiesConfig, simulationConfig, numberOfRuns, simulationSeed],
+    () => {
+      const hasStoredResults =
+        !!simulationStore.currentSimulation ||
+        !!simulationStore.splitTestResults ||
+        simulationStore.batchRuns.length > 0 ||
+        !!simulationStore.error;
+
+      if (hasStoredResults) {
+        simulationStore.clearCurrent();
+      }
+    },
+    { deep: true }
+  );
+
   const activeTabIndex = computed(() => {
     const idx = tabs.value.indexOf(activeTab.value);
     return idx >= 0 ? idx : 0;
@@ -636,6 +662,10 @@
   }
 
   function clearError(): void {
+    simulationStore.clearCurrent();
+  }
+
+  function resetSimulationResults(): void {
     simulationStore.clearCurrent();
   }
 
@@ -933,6 +963,14 @@
 
   .encounter-setup__batch-header .btn {
     white-space: nowrap;
+  }
+
+  .encounter-setup__result-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .encounter-setup__mode-breakdown {
