@@ -297,6 +297,24 @@ export class SimulationEngine {
       return;
     }
 
+    if (selectedCandidate.type === 'dash') {
+      this.recordTurnLog(
+        combatant,
+        selectedCandidate,
+        {
+          events:
+            movementEvents.length > 0
+              ? movementEvents
+              : [`${combatant.getName()} cannot move to improve its position`],
+          combatantUpdates: [],
+          actionExecuted: movementEvents.length > 0,
+          damageDealt: 0,
+        },
+        actorHpBefore
+      );
+      return;
+    }
+
     if (selectedCandidate.type === 'cast_spell') {
       const liveEnemies = this.state.combatants.filter(
         c => c.team !== combatant.team && this.combatResolver.isAlive(c)
@@ -419,8 +437,10 @@ export class SimulationEngine {
       this.state.map,
       this.state.combatants.filter(other => other !== combatant)
     );
+    const movementMultiplier = action.type === 'dash' ? 2 : 1;
     const remainingMovement =
-      combatant.getSpeed() / this.state.map.cellSize - combatant.movementUsed;
+      (combatant.getSpeed() * movementMultiplier) / this.state.map.cellSize -
+      combatant.movementUsed;
     if (!path.reachable || path.movementCost > remainingMovement) return [];
     const opportunityAttacks = this.combatResolver.checkOpportunityAttacks(
       combatant,
@@ -837,7 +857,15 @@ export class SimulationEngine {
     let bestPosition: Position | null = null;
 
     for (const enemy of enemies) {
-      const position = this.findPositionWithinRange(combatant, enemy, minimumRange);
+      const needsLineOfSight = sequence.some(
+        ({ attack }) => attack.isRanged || attack.attackDetails?.type === 'ranged'
+      );
+      const position = this.findPositionWithinRange(
+        combatant,
+        enemy,
+        minimumRange,
+        needsLineOfSight
+      );
       if (!position) continue;
 
       let targetDamage = 0;
@@ -989,7 +1017,8 @@ export class SimulationEngine {
           const targetPosition = this.findPositionWithinRange(
             combatant,
             enemy,
-            this.getAttackRangeFeet(attack)
+            this.getAttackRangeFeet(attack),
+            attack.isRanged || attack.attackDetails?.type === 'ranged'
           );
           if (!targetPosition) continue;
 
@@ -1154,8 +1183,8 @@ export class SimulationEngine {
     }
 
     if (candidates.length === 0) {
-      const moveCandidate = this.buildMovementCandidate(combatant, enemies);
-      if (moveCandidate) candidates.push(moveCandidate);
+      const dashCandidate = this.buildDashCandidate(combatant, enemies);
+      if (dashCandidate) candidates.push(dashCandidate);
     }
 
     return candidates;
@@ -1346,12 +1375,17 @@ export class SimulationEngine {
   private findPositionWithinRange(
     combatant: SimulatorCombatant,
     target: SimulatorCombatant,
-    rangeFeet: number
+    rangeFeet: number,
+    requiresLineOfSight = false
   ): Position | null {
     const map = this.state.map;
     const cellSize = map.cellSize || 5;
     const maxCells = rangeFeet / cellSize;
-    if (combatant.position.distanceTo(target.position) <= maxCells) {
+    const isValidPosition = (position: Position) =>
+      position.distanceTo(target.position) <= maxCells &&
+      (!requiresLineOfSight ||
+        this.movementResolver.hasLineOfSight(position, target.position, map));
+    if (isValidPosition(combatant.position)) {
       return combatant.position.clone();
     }
 
@@ -1364,7 +1398,7 @@ export class SimulationEngine {
     );
     return (
       reachable
-        .filter(position => position.distanceTo(target.position) <= maxCells)
+        .filter(isValidPosition)
         .sort(
           (a, b) =>
             a.distanceTo(target.position) - b.distanceTo(target.position) ||
@@ -1373,33 +1407,43 @@ export class SimulationEngine {
     );
   }
 
-  private buildMovementCandidate(
+  private buildDashCandidate(
     combatant: SimulatorCombatant,
     enemies: SimulatorCombatant[]
   ): ActionCandidate | null {
-    if (combatant.getSpeed() <= 0) return null;
-    const movement = combatant.getSpeed() / this.state.map.cellSize - combatant.movementUsed;
+    const movement = (combatant.getSpeed() * 2) / this.state.map.cellSize - combatant.movementUsed;
+    if (movement <= 0) return null;
     const reachable = this.movementResolver.getReachablePositions(
       combatant.position,
       this.state.map,
       movement,
       this.state.combatants.filter(other => other !== combatant)
     );
-    let best: { enemy: SimulatorCombatant; position: Position; distance: number } | null = null;
+    let best: { enemy: SimulatorCombatant; position: Position; score: number } | null = null;
     for (const enemy of enemies) {
+      const currentDistance = combatant.position.distanceTo(enemy.position);
+      const currentlyVisible = this.movementResolver.hasLineOfSight(
+        combatant.position,
+        enemy.position,
+        this.state.map
+      );
       for (const position of reachable) {
         const distance = position.distanceTo(enemy.position);
-        if (distance >= combatant.position.distanceTo(enemy.position)) continue;
-        if (!best || distance < best.distance) best = { enemy, position, distance };
+        const opensLineOfSight =
+          !currentlyVisible &&
+          this.movementResolver.hasLineOfSight(position, enemy.position, this.state.map);
+        const score = Math.max(0, currentDistance - distance) + (opensLineOfSight ? 2 : 0);
+        if (score <= 0 || (best && score <= best.score)) continue;
+        best = { enemy, position, score };
       }
     }
     if (!best) return null;
     return {
-      type: 'move',
-      name: 'Move into position',
+      type: 'dash',
+      name: 'Dash toward enemy',
       targetIndex: this.state.combatants.indexOf(best.enemy),
       targetPosition: { x: best.position.x, y: best.position.y },
-      score: Math.max(1, combatant.position.distanceTo(best.enemy.position) - best.distance),
+      score: best.score,
     };
   }
 

@@ -393,6 +393,157 @@ describe('simulator quality review', () => {
     expect(combatants[1].currentHp).toBeLessThan(30);
   });
 
+  it('dashes instead of taking a ranged multiattack through a wall', () => {
+    const map = makeGameMap(10, 5);
+    for (let y = 0; y < 5; y++) {
+      map.setCell(makePosition(3, y), 'wall');
+    }
+
+    const engine = new SimulationEngine(
+      {
+        map,
+        combatants: [
+          {
+            monster: makeMonster('Evoker Wizard'),
+            team: 'enemies',
+            role: 'DamageDealer',
+            position: makePosition(1, 2),
+          },
+          {
+            monster: makeMonster('Wood Elf Wizard'),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(8, 2),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.5
+    );
+
+    const combatants = (engine as any).state.combatants;
+    combatants[0].profile = {
+      attacks: [
+        {
+          name: 'Arcane Bolt',
+          attackBonus: 8,
+          damageExpression: '2d10',
+          damageType: 'force',
+          isRanged: true,
+          isMelee: false,
+          reach: 120,
+          attackDetails: {
+            type: 'ranged',
+            range: 120,
+            toHit: 8,
+            targets: 1,
+            damage: [{ type: 'force', damage: '2d10' }],
+          },
+        },
+      ],
+      hasMultiattack: true,
+      multiattackCount: 2,
+      multiattackSequence: [{ attackName: 'Arcane Bolt', count: 2 }],
+      proficiencyBonus: 3,
+      isLegendary: false,
+      attackDetails: [],
+    };
+
+    const candidates = (engine as any).buildActionCandidates(combatants[0], [combatants[1]]);
+    expect(candidates.some((candidate: any) => candidate.name === 'Multiattack')).toBe(false);
+    expect(candidates[0]?.type).toBe('dash');
+
+    (engine as any).executeTurn(combatants[0]);
+
+    const turn = (engine as any).turnEvents[0];
+    expect(turn.actionTaken.type).toBe('dash');
+    expect(turn.actionTaken.name).toBe('Dash toward enemy');
+    expect(turn.outcome.events.some((event: string) => event.includes('moves from'))).toBe(true);
+    expect(
+      turn.outcome.events.some((event: string) => event.includes('ranged attack blocked'))
+    ).toBe(false);
+    expect(combatants[0].position.x).toBe(2);
+    expect(combatants[0].position.distanceTo(makePosition(1, 2))).toBeGreaterThan(0);
+  });
+
+  it('uses the mixed-range Arcane Burst as a ranged attack when checking line of sight', () => {
+    const map = makeGameMap(20, 20);
+    map.setCell(makePosition(7, 7), 'wall');
+    const arcaneBurst = {
+      name: 'Arcane Burst',
+      entries: [
+        'Melee or Ranged Spell Attack: +7 to hit, reach 5 ft. or range 120 ft., one target. 20 (3d10 + 3) force damage.',
+      ],
+      attackDetails: {
+        type: 'melee',
+        range: 120,
+        toHit: 7,
+        targets: 1,
+        damage: [{ type: 'force', damage: '3d10+3' }],
+      },
+    };
+    const engine = new SimulationEngine(
+      {
+        map,
+        combatants: [
+          {
+            monster: makeMonster('Evoker Wizard', {
+              speed: { walk: 30 },
+              action: [
+                { name: 'Multiattack', entries: ['The evoker makes three Arcane Burst attacks.'] },
+                arcaneBurst,
+              ],
+            } as any),
+            team: 'enemies',
+            role: 'DamageDealer',
+            position: makePosition(0, 8),
+          },
+          {
+            monster: makeMonster('Abjurer Wizard', {
+              speed: { walk: 30 },
+              action: [
+                { name: 'Multiattack', entries: ['The abjurer makes three Arcane Burst attacks.'] },
+                arcaneBurst,
+              ],
+            } as any),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(17, 5),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.5
+    );
+
+    const combatants = (engine as any).state.combatants;
+    const profile = combatants[0].profile;
+    expect(profile.hasMultiattack).toBe(true);
+    expect(profile.attacks[0].isRanged).toBe(true);
+
+    const candidates = (engine as any).buildActionCandidates(combatants[0], [combatants[1]]);
+    expect(candidates[0]?.name).toBe('Multiattack');
+    expect(candidates[0]?.targetPosition).toBeDefined();
+    (engine as any).executeTurn(combatants[0]);
+    (engine as any).executeTurn(combatants[1]);
+
+    const turns = (engine as any).turnEvents;
+    expect(turns).toHaveLength(2);
+    expect(
+      turns.some((turn: any) =>
+        turn.outcome.events.some((event: string) => event.includes('moves from'))
+      )
+    ).toBe(true);
+    for (const turn of turns) {
+      expect(turn.actionTaken.name).toBe('Multiattack');
+      expect(
+        turn.outcome.events.some((event: string) => event.includes('ranged attack blocked'))
+      ).toBe(false);
+    }
+  });
+
   it('tracks recharge-based special attacks between turns', () => {
     let randomValue = 0.5;
     const engine = new SimulationEngine(
