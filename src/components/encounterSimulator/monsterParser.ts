@@ -91,22 +91,42 @@ export class MonsterParser {
     if (!name) return null;
 
     const entries = this.flattenEntries(entry.entries || []);
-    const costDescription = this.extractCost(entries);
+    const costDescription = this.extractCost([name, ...entries]);
     const dc = this.extractDC(entries);
     const spellReference = this.detectSpellReference(entries);
     const requiresConcentration = this.detectConcentration(entries);
     const rechargeRoll = this.extractRecharge(name + ' ' + entries.join(' '));
+    const attackDetails = this.parseAttackDetails(entry);
+    const attack =
+      this.parseAttackFromText(name, entries.join(' '), attackDetails, rechargeRoll) ?? undefined;
+    const actionCostMatch = costDescription.match(/(\d+)/);
 
     return {
       name,
       type,
       costDescription,
+      actionCost: Number(actionCostMatch?.[1] ?? 1),
       entries,
       spellReference,
       dc,
       requiresConcentration,
       rechargeRoll,
+      attack,
     };
+  }
+
+  getLegendaryActionLimit(monster: Monster): number {
+    const header = monster.legendary?.find(
+      entry =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        'name' in entry &&
+        /^legendary actions?$/i.test(String((entry as { name?: string }).name))
+    );
+    if (!header || typeof header === 'string') return 3;
+    const text = this.flattenEntries((header as { entries?: any[] }).entries ?? []).join(' ');
+    const match = text.match(/can take (\d+) legendary actions?/i);
+    return Math.max(1, Number(match?.[1] ?? 3));
   }
 
   /**
@@ -133,7 +153,7 @@ export class MonsterParser {
    */
   private extractCost(entries: string[]): string {
     const text = entries.join(' ');
-    const costMatch = text.match(/Costs? (\d+) (?:legendary|mythic) actions?/i);
+    const costMatch = text.match(/Costs? (\d+) (?:(?:legendary|mythic) )?actions?/i);
     return costMatch ? costMatch[0] : '';
   }
 

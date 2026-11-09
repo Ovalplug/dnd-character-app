@@ -215,13 +215,11 @@ export class CombatResolver {
       const saveRoll = this.roller.rollD20(abilityModifier);
       const succeeded = saveRoll >= dc;
 
-      const isAutoSuccess = saveRoll === 20;
-
       let baseDamage = this.roller.parseDamageExpression(damageExpression);
       let finalDamage = baseDamage;
       let conditionApplied: string | undefined;
 
-      if (isAutoSuccess || (succeeded && halfDamageOnSuccess)) {
+      if (succeeded && halfDamageOnSuccess) {
         if (halfDamageOnSuccess) {
           const resistance = this.checkResistance(target.monster, 'untyped');
           if (resistance === 'immune') {
@@ -274,7 +272,7 @@ export class CombatResolver {
         dc,
         rolled: saveRoll,
         ability: savingThrowAbility,
-        succeeded: isAutoSuccess || succeeded,
+        succeeded,
         halfDamageOnSuccess,
         baseDamage,
         finalDamage,
@@ -335,7 +333,10 @@ export class CombatResolver {
     target: SimulatorCombatant,
     type: string,
     duration: number,
-    sourceName?: string
+    sourceName?: string,
+    saveDC?: number,
+    saveAbility?: SimulatorCombatant['conditions'][number]['saveAbility'],
+    concentrationSpell?: string
   ): void {
     // Remove conflicting conditions (prone/grappled/restrained don't stack)
     if (type === 'prone' || type === 'grappled' || type === 'restrained') {
@@ -345,7 +346,14 @@ export class CombatResolver {
     }
 
     // Create and add condition
-    const condition = new Condition(type, duration, sourceName);
+    const condition = new Condition(
+      type,
+      duration,
+      sourceName,
+      saveDC,
+      saveAbility,
+      concentrationSpell
+    );
     target.addCondition(condition);
   }
 
@@ -603,7 +611,11 @@ export class CombatResolver {
    * Check if an opponent triggers an opportunity attack when this combatant moves.
    * Triggers when a creature leaves an opponent's reach (typically 5ft melee).
    */
-  canOpportunityAttack(combatant: SimulatorCombatant, opponent: SimulatorCombatant): boolean {
+  canOpportunityAttack(
+    combatant: SimulatorCombatant,
+    opponent: SimulatorCombatant,
+    cellSize: number = 5
+  ): boolean {
     if (combatant.team === opponent.team) return false;
     if (combatant.currentHp <= 0 || opponent.currentHp <= 0) return false;
     if (!combatant.isConscious || !opponent.isConscious) return false;
@@ -612,7 +624,8 @@ export class CombatResolver {
     const reach = opponent.profile?.attacks?.some(a => a.isMelee && a.reach >= 5);
     if (!reach) return false;
     const distance = combatant.position.distanceTo(opponent.position);
-    if (distance > (opponent.profile?.attacks?.find(a => a.isMelee)?.reach ?? 5)) return false;
+    const reachFeet = opponent.profile?.attacks?.find(a => a.isMelee)?.reach ?? 5;
+    if (distance > reachFeet / cellSize) return false;
     if (
       opponent.hasCondition('incapacitated') ||
       opponent.hasCondition('paralyzed') ||
@@ -631,9 +644,10 @@ export class CombatResolver {
     attacker: SimulatorCombatant,
     target: SimulatorCombatant,
     _moveFrom: any,
-    _moveTo: any
+    _moveTo: any,
+    cellSize: number = 5
   ): OpportunityAttackResult {
-    if (!this.canOpportunityAttack(target, attacker)) {
+    if (!this.canOpportunityAttack(target, attacker, cellSize)) {
       return {
         triggered: false,
         isHit: false,
@@ -658,6 +672,7 @@ export class CombatResolver {
     const targetAC = target.getAc();
     const isHit = attackRoll >= targetAC;
     const isCrit = attackRoll === 20;
+    attacker.reactionUsed = true;
 
     let finalDamage = 0;
     if (isHit) {
@@ -668,7 +683,6 @@ export class CombatResolver {
       finalDamage = rollResult.total;
       target.takeDamage(finalDamage);
       attacker.totalDamageDealt += finalDamage;
-      attacker.reactionUsed = true;
     }
 
     if (!isHit) {
@@ -704,12 +718,19 @@ export class CombatResolver {
     );
 
     for (const enemy of enemies) {
-      if (this.canOpportunityAttack(movingCombatant, enemy)) {
-        const reach = enemy.profile?.attacks?.find(a => a.isMelee)?.reach || 5;
+      if (this.canOpportunityAttack(movingCombatant, enemy, _map.cellSize ?? 5)) {
+        const reach =
+          (enemy.profile?.attacks?.find(a => a.isMelee)?.reach || 5) / (_map.cellSize ?? 5);
         const distStart = fromPos.distanceTo(enemy.position);
         const distEnd = toPos.distanceTo(enemy.position);
         if (distStart <= reach && distEnd > reach) {
-          const result = this.resolveOpportunityAttack(enemy, movingCombatant, fromPos, toPos);
+          const result = this.resolveOpportunityAttack(
+            enemy,
+            movingCombatant,
+            fromPos,
+            toPos,
+            _map.cellSize ?? 5
+          );
           results.push(result);
           if (result.triggered) break;
         }

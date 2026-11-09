@@ -450,4 +450,327 @@ describe('simulator quality review', () => {
     expect(dragon.abilityRecharges['Flame Burst']).toBe(1);
     expect(dragon.abilityUses['Flame Burst']).toBe(2);
   });
+
+  it('casts healing spells on injured allies and records healing', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Healer', {
+              spellcasting: [
+                {
+                  name: 'Spellcasting',
+                  ability: 'wis',
+                  spells: { 1: { slots: 1, spells: ['Cure Wounds'] } },
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'Healer',
+            position: makePosition(0, 1),
+          },
+          {
+            monster: makeMonster('Wounded Ally'),
+            team: 'allies',
+            role: 'Tank',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Enemy'),
+            team: 'enemies',
+            role: 'DamageDealer',
+            position: makePosition(3, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+        spellMap: {
+          'cure wounds': {
+            name: 'Cure Wounds',
+            level: 1,
+            entries: [
+              'A creature you touch regains hit points equal to 1d8 + your spellcasting ability modifier.',
+            ],
+            range: { distance: { type: 'touch' } },
+          },
+        },
+      } as any,
+      () => 0.5
+    );
+    const [healer, ally] = (engine as any).state.combatants;
+    ally.currentHp = 5;
+
+    const candidates = (engine as any).buildActionCandidates(healer, [
+      (engine as any).state.combatants[2],
+    ]);
+    const healingSpell = candidates.find((candidate: any) => candidate.healingExpression);
+
+    expect(healingSpell?.targetIndex).toBe(1);
+    expect(healingSpell?.expectedHealing).toBeGreaterThan(0);
+
+    const result = (engine as any).executeCastSpell(healer, healingSpell, []);
+
+    expect(ally.currentHp).toBeGreaterThan(5);
+    expect(result.healingDone).toBe(ally.currentHp - 5);
+    expect(result.events[0]).toContain('restoring');
+  });
+
+  it('applies concentration control spells on failed saves and ends them on a later save', () => {
+    let randomValue = 0.01;
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Controller', {
+              spellcasting: [
+                {
+                  name: 'Spellcasting',
+                  ability: 'wis',
+                  headerEntries: ['Spell save DC 14'],
+                  spells: { 2: { slots: 1, spells: ['Hold Person'] } },
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'Controller',
+            position: makePosition(0, 1),
+          },
+          {
+            monster: makeMonster('Humanoid'),
+            team: 'enemies',
+            role: 'Boss',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+        spellMap: {
+          'hold person': {
+            name: 'Hold Person',
+            level: 2,
+            range: { distance: { type: 'feet', amount: 60 } },
+            duration: [
+              {
+                type: 'timed',
+                duration: { type: 'minute', amount: 1 },
+                concentration: true,
+              },
+            ],
+            entries: [
+              'The target must succeed on a Wisdom saving throw or be paralyzed for the duration.',
+            ],
+            conditionInflict: ['paralyzed'],
+            savingThrow: ['wisdom'],
+          },
+        },
+      } as any,
+      () => randomValue
+    );
+    const [caster, target] = (engine as any).state.combatants;
+    const action = (engine as any)
+      .buildActionCandidates(caster, [target])
+      .find((candidate: any) => candidate.conditionsOnFail?.includes('paralyzed'));
+
+    const result = (engine as any).executeCastSpell(caster, action, [target]);
+
+    expect(result.actionExecuted).toBe(true);
+    expect(target.hasCondition('paralyzed')).toBe(true);
+    expect(target.conditions[0].saveDC).toBe(14);
+    expect(caster.concentratingOn.name).toBe('Hold Person');
+
+    randomValue = 0.99;
+    (engine as any).resolveEndOfTurnConditions(target);
+    expect(target.hasCondition('paralyzed')).toBe(false);
+  });
+
+  it('executes a legendary action after another combatant turn', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Legendary Hunter', {
+              legendary: [
+                { name: 'Legendary Actions', entries: ['Can take 1 legendary action.'] },
+                {
+                  name: 'Swipe',
+                  entries: [
+                    'Melee Weapon Attack: +8 to hit, reach 5 ft. Hit: 5 (1d6+2) slashing damage.',
+                  ],
+                },
+              ],
+            } as any),
+            team: 'enemies',
+            role: 'Boss',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Player'),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.5
+    );
+    const [boss, player] = (engine as any).state.combatants;
+    (engine as any).executeLegendaryActionsAfterTurn(player);
+
+    expect((engine as any).turnEvents).toHaveLength(1);
+    expect((engine as any).turnEvents[0].actionTaken.name).toBe('Swipe');
+    expect(player.currentHp).toBeLessThan(30);
+    expect(boss.abilityUses.Swipe).toBe(1);
+  });
+
+  it('executes one lair action at initiative-20 timing per round', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Lair Keeper', {
+              lairActions: [
+                {
+                  name: 'Falling Rocks',
+                  entries: [
+                    'Each creature within 10 feet must make a DC 12 Dexterity saving throw, taking 3 (1d4) bludgeoning damage on a failed save.',
+                  ],
+                },
+              ],
+            } as any),
+            team: 'enemies',
+            role: 'Boss',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Player'),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.01
+    );
+    const [lairKeeper, player] = (engine as any).state.combatants;
+    (engine as any).executeLairActions();
+    (engine as any).executeLairActions();
+
+    expect((engine as any).turnEvents).toHaveLength(1);
+    expect((engine as any).turnEvents[0].actionTaken.name).toBe('Falling Rocks');
+    expect(player.currentHp).toBeLessThan(30);
+    expect((engine as any).lairActionsUsed.has(lairKeeper)).toBe(true);
+  });
+
+  it('uses a reaction attack after being hit and refreshes reaction at turn start', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Attacker', {
+              action: [
+                {
+                  name: 'Strike',
+                  entries: [
+                    'Melee Weapon Attack: +8 to hit, reach 5 ft. Hit: 5 (1d6+2) slashing damage.',
+                  ],
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Riposting Guard', {
+              reaction: [
+                {
+                  name: 'Riposte',
+                  entries: [
+                    'When a creature hits it with an attack, it makes a melee weapon attack: +6 to hit, reach 5 ft. Hit: 4 (1d4+2) piercing damage.',
+                  ],
+                },
+              ],
+            } as any),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.5
+    );
+    const [attacker, defender] = (engine as any).state.combatants;
+    (engine as any).executeAttack(attacker, {
+      type: 'attack',
+      name: 'Strike',
+      targetIndex: 1,
+      attackBonus: 8,
+      damageExpression: '1d6+2',
+      damageType: 'slashing',
+      score: 1,
+    });
+
+    expect(defender.reactionUsed).toBe(true);
+    expect(attacker.currentHp).toBeLessThan(30);
+
+    defender.reactionUsed = false;
+    (engine as any).executeTurn(defender);
+    expect(defender.reactionUsed).toBe(false);
+  });
+
+  it('uses opportunity reactions when movement exits melee reach, including on a miss', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Moving Creature'),
+            team: 'allies',
+            role: 'Scout',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Guard', {
+              action: [
+                {
+                  name: 'Spear',
+                  entries: [
+                    'Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 4 (1d4+2) piercing damage.',
+                  ],
+                },
+              ],
+            } as any),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.01
+    );
+    const [moving, guard] = (engine as any).state.combatants;
+    const events = (engine as any).moveForAction(moving, {
+      type: 'move',
+      name: 'Move away',
+      targetPosition: { x: 4, y: 1 },
+      score: 1,
+    });
+
+    expect(events[0]).toContain('opportunity attack');
+    expect(guard.reactionUsed).toBe(true);
+    expect(moving.position).toEqual(makePosition(4, 1));
+  });
 });

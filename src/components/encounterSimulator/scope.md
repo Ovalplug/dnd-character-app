@@ -58,9 +58,11 @@ The encounter simulator is a tactical combat resolution engine that evaluates D&
   - Saving throws (full randomness)
   - All status effects (prone, grappled, stunned, paralyzed, unconscious, concentrating, etc.)
   - Advantage/disadvantage on relevant rolls (flanking grants advantage on melee attacks; high ground grants advantage on ranged attacks; hidden combatant gains advantage on attack roll, breaks on attacking)
-  - Action economy (action, bonus action, reaction, movement per turn)
+  - Action economy includes one action and reaction refresh at the start of each creature's turn; movement-triggered opportunity attacks consume the reaction
   - Opportunity attacks (triggered when opponent leaves reach without Disengage or move-away action)
-  - Legendary actions, mythic actions, lair actions (parsed from stat blocks, executed per JSON definitions)
+  - Parsed legendary attacks/condition effects execute after another creature's turn and spend their declared legendary-action cost; parsed lair attacks/condition effects execute at initiative 20 once each round
+  - Parsed reactive attacks trigger when their owner is hit; opportunity attacks trigger when a creature leaves melee reach
+  - Current automation covers damage spells, healing-dice spells, and condition-inflicting save spells. Utility/buff spell effects, non-attack reactions such as Parry, mythic actions, legendary movement, and complex lair hazards remain unsupported
 - **Death Saves:**
   - Default applied to Player Characters only (toggleable per enemy if needed)
   - Natural 20 on save: regain 1 HP, conscious and active

@@ -91,6 +91,8 @@ export class SimulationEngine {
   private roundLog: RoundLog[];
   private turnEvents: TurnEvent[];
   private currentRound: number;
+  private legendaryActionsRemaining = new Map<SimulatorCombatant, number>();
+  private lairActionsUsed = new Set<SimulatorCombatant>();
   constructor(config: SimulationConfig, prng: () => number) {
     this.config = config;
     this.diceRoller = new DiceRoller(prng);
@@ -111,6 +113,12 @@ export class SimulationEngine {
     for (const combatant of this.state.combatants) {
       combatant.initializeResources(config.resourceMode);
       combatant.profile = this.parser.parseMonsterProfile(combatant.monster);
+      this.legendaryActionsRemaining.set(
+        combatant,
+        combatant.monster.legendary?.length
+          ? this.parser.getLegendaryActionLimit(combatant.monster)
+          : 0
+      );
     }
   }
 
@@ -180,21 +188,57 @@ export class SimulationEngine {
   }
 
   private executeRound(): void {
+    this.lairActionsUsed.clear();
+    let lairActionsTriggered = false;
     for (const combatant of this.state.combatants) {
       if (!this.combatResolver.isAlive(combatant)) {
         continue;
       }
 
+      if (!lairActionsTriggered && combatant.initiative < 20) {
+        this.executeLairActions();
+        lairActionsTriggered = true;
+      }
+
       this.executeTurn(combatant);
+      this.executeLegendaryActionsAfterTurn(combatant);
+
+      if (!lairActionsTriggered && combatant.initiative === 20) {
+        this.executeLairActions();
+        lairActionsTriggered = true;
+      }
 
       if (this.isSimulationOver()) {
         break;
       }
     }
+    if (!lairActionsTriggered && !this.isSimulationOver()) this.executeLairActions();
   }
 
   private executeTurn(combatant: SimulatorCombatant): void {
+    combatant.resetTurnState();
+    const legendaryLimit = this.parser.getLegendaryActionLimit(combatant.monster);
+    this.legendaryActionsRemaining.set(
+      combatant,
+      combatant.monster.legendary?.length ? legendaryLimit : 0
+    );
     this.refreshRechargeAbilities(combatant);
+    if (
+      combatant.hasCondition('incapacitated') ||
+      combatant.hasCondition('stunned') ||
+      combatant.hasCondition('paralyzed') ||
+      combatant.hasCondition('unconscious')
+    ) {
+      this.resolveEndOfTurnConditions(combatant);
+      this.cleanupBrokenConcentration();
+      return;
+    }
+    this.executeTurnActions(combatant);
+    this.resolveEndOfTurnConditions(combatant);
+    this.cleanupBrokenConcentration();
+  }
+
+  private executeTurnActions(combatant: SimulatorCombatant): void {
     const enemies = this.state.combatants.filter(
       c => c.team !== combatant.team && this.combatResolver.isAlive(c)
     );
@@ -209,7 +253,7 @@ export class SimulationEngine {
     this.state.turnCount++;
     combatant.recordAction(selectedCandidate.type);
     const actorHpBefore = combatant.currentHp;
-    const movementEvent = this.moveForAction(combatant, selectedCandidate);
+    const movementEvents = this.moveForAction(combatant, selectedCandidate);
     if (selectedCandidate.resourceCost?.ability) {
       const ability = selectedCandidate.resourceCost.ability;
       combatant.abilityRecharges[ability] = 1;
@@ -221,9 +265,24 @@ export class SimulationEngine {
         combatant,
         selectedCandidate,
         {
-          events: movementEvent ? [movementEvent] : [`${combatant.getName()} holds position`],
+          events:
+            movementEvents.length > 0 ? movementEvents : [`${combatant.getName()} holds position`],
           combatantUpdates: [],
-          actionExecuted: !!movementEvent,
+          actionExecuted: movementEvents.length > 0,
+          damageDealt: 0,
+        },
+        actorHpBefore
+      );
+      return;
+    }
+    if (!this.combatResolver.isAlive(combatant)) {
+      this.recordTurnLog(
+        combatant,
+        selectedCandidate,
+        {
+          events: [...movementEvents, `${combatant.getName()} cannot act after the reaction`],
+          combatantUpdates: [],
+          actionExecuted: false,
           damageDealt: 0,
         },
         actorHpBefore
@@ -236,7 +295,7 @@ export class SimulationEngine {
         c => c.team !== combatant.team && this.combatResolver.isAlive(c)
       );
       const turnResult = this.executeCastSpell(combatant, selectedCandidate, liveEnemies);
-      if (movementEvent) turnResult.events.unshift(movementEvent);
+      turnResult.events.unshift(...movementEvents);
       this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
     } else {
       const profile = combatant.profile;
@@ -254,7 +313,7 @@ export class SimulationEngine {
 
       if (selectedCandidate.type === 'attack' && isSaveAttack && !isMultiattack) {
         const turnResult = this.executeSaveAttack(combatant, selectedCandidate, liveEnemies);
-        if (movementEvent) turnResult.events.unshift(movementEvent);
+        turnResult.events.unshift(...movementEvents);
         this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
         return;
       }
@@ -294,7 +353,7 @@ export class SimulationEngine {
         }
 
         const combinedResult = this.combineAttackResults(attackResults);
-        if (movementEvent) combinedResult.events.unshift(movementEvent);
+        combinedResult.events.unshift(...movementEvents);
         if (attackResults.length === 0) {
           combinedResult.events.push(
             `${combatant.getName()} has no parsed attacks for Multiattack`
@@ -315,7 +374,7 @@ export class SimulationEngine {
         );
       } else {
         const turnResult = this.executeAttack(combatant, selectedCandidate);
-        if (movementEvent) turnResult.events.unshift(movementEvent);
+        turnResult.events.unshift(...movementEvents);
         this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
       }
     }
@@ -331,13 +390,338 @@ export class SimulationEngine {
     }
   }
 
-  private moveForAction(combatant: SimulatorCombatant, action: ActionCandidate): string | null {
-    if (!action.targetPosition) return null;
+  private moveForAction(combatant: SimulatorCombatant, action: ActionCandidate): string[] {
+    if (!action.targetPosition) return [];
     const destination = new Position(action.targetPosition.x, action.targetPosition.y);
-    if (combatant.position.equals(destination)) return null;
+    if (combatant.position.equals(destination)) return [];
     const origin = combatant.position;
+    const opportunityAttacks = this.combatResolver.checkOpportunityAttacks(
+      combatant,
+      origin,
+      destination,
+      this.state.combatants,
+      this.state.map
+    );
+    const events = opportunityAttacks
+      .filter(result => result.triggered)
+      .map(
+        result =>
+          `${result.targetName} makes an opportunity attack against ${result.combatantName}` +
+          (result.isHit ? ` for ${result.finalDamage} damage` : ' and misses')
+      );
+    if (!this.combatResolver.isAlive(combatant)) return events;
     combatant.position = destination;
-    return `${combatant.getName()} moves from ${origin.toString()} to ${destination.toString()}`;
+    events.push(
+      `${combatant.getName()} moves from ${origin.toString()} to ${destination.toString()}`
+    );
+    return events;
+  }
+
+  private executeLegendaryActionsAfterTurn(actingCombatant: SimulatorCombatant): void {
+    for (const legendaryCombatant of this.state.combatants) {
+      if (
+        legendaryCombatant === actingCombatant ||
+        !this.combatResolver.isAlive(legendaryCombatant)
+      ) {
+        continue;
+      }
+
+      const available = this.legendaryActionsRemaining.get(legendaryCombatant) ?? 0;
+      if (available <= 0) continue;
+
+      const candidate = this.buildSpecialActionCandidates(legendaryCombatant, 'legendary')
+        .filter(action => available >= (action.specialActionCost ?? 1))
+        .sort((a, b) => b.score - a.score)[0];
+      if (!candidate) continue;
+
+      const cost = candidate.specialActionCost ?? 1;
+      this.legendaryActionsRemaining.set(legendaryCombatant, available - cost);
+      this.executeSpecialAction(legendaryCombatant, candidate);
+      if (this.isSimulationOver()) return;
+    }
+  }
+
+  private executeLairActions(): void {
+    for (const combatant of this.state.combatants) {
+      if (
+        this.lairActionsUsed.has(combatant) ||
+        !combatant.monster.lairActions?.length ||
+        !this.combatResolver.isAlive(combatant)
+      ) {
+        continue;
+      }
+      const candidate = this.buildSpecialActionCandidates(combatant, 'lair').sort(
+        (a, b) => b.score - a.score
+      )[0];
+      if (!candidate) continue;
+      this.lairActionsUsed.add(combatant);
+      this.executeSpecialAction(combatant, candidate);
+      if (this.isSimulationOver()) return;
+    }
+  }
+
+  private buildSpecialActionCandidates(
+    combatant: SimulatorCombatant,
+    type: 'legendary' | 'lair'
+  ): ActionCandidate[] {
+    const abilities = this.parser
+      .parseMonsterActions(combatant.monster)
+      .filter(ability => ability.type === type);
+    const candidates: ActionCandidate[] = [];
+    for (const ability of abilities) {
+      if (/^(legendary|lair) actions?$/i.test(ability.name)) continue;
+      const attack = ability.attack;
+      const text = ability.entries.join(' ');
+      const damage = attack
+        ? { expression: attack.damageExpression, type: attack.damageType }
+        : this.extractDamage(text);
+      const conditions = this.extractConditions(text);
+      const save = this.extractSave(text);
+      if (!attack && !damage && conditions.length === 0) continue;
+      const targets = this.state.combatants.filter(
+        target => target.team !== combatant.team && this.combatResolver.isAlive(target)
+      );
+      for (const target of targets) {
+        const targetPosition = attack
+          ? this.findPositionWithinRange(combatant, target, this.getAttackRangeFeet(attack))
+          : combatant.position;
+        if (!targetPosition) continue;
+        const cost = ability.actionCost || 1;
+        const expectedDamage = damage
+          ? this.diceRoller.averageDamage(damage.expression) * (save ? 0.75 : 0.6)
+          : 0;
+        candidates.push({
+          type: 'action_other',
+          name: ability.name,
+          targetIndex: this.state.combatants.indexOf(target),
+          targetPosition: targetPosition.equals(combatant.position)
+            ? undefined
+            : { x: targetPosition.x, y: targetPosition.y },
+          damageExpression: damage?.expression,
+          damageType: damage?.type,
+          attackBonus: attack?.attackBonus,
+          attackType: attack?.attackDetails?.type ?? (attack?.isRanged ? 'ranged' : 'melee'),
+          expectedDamage,
+          score:
+            expectedDamage +
+            conditions.reduce((sum, condition) => sum + this.conditionScore(condition), 0),
+          hasSave:
+            !!save ||
+            conditions.length > 0 ||
+            !!attack?.attackDetails?.save ||
+            (!!damage && !!ability.dc),
+          saveDC: ability.dc ?? attack?.attackDetails?.save?.dc ?? this.getSpellSaveDC(combatant),
+          saveAbility:
+            save?.ability ??
+            (attack?.attackDetails?.save?.ability?.slice(0, 3).toLowerCase() as
+              | ActionCandidate['saveAbility']
+              | undefined),
+          isAreaAttack: /\beach creature\b|\ball creatures\b/i.test(text),
+          effectAreaRadiusFeet: this.extractAreaRadius(text),
+          inflictsConditions: conditions.map(condition => ({ condition })),
+          conditionsOnFail: conditions,
+          specialActionType: type,
+          specialActionText: text,
+          specialActionCost: cost,
+        });
+      }
+    }
+    return candidates;
+  }
+
+  private executeSpecialAction(combatant: SimulatorCombatant, action: ActionCandidate): void {
+    const actorHpBefore = combatant.currentHp;
+    const enemies = this.state.combatants.filter(
+      target => target.team !== combatant.team && this.combatResolver.isAlive(target)
+    );
+    const targets = action.isAreaAttack
+      ? enemies.filter(
+          target =>
+            action.targetIndex === undefined ||
+            target.position.distanceTo(
+              this.state.combatants[action.targetIndex]?.position ?? target.position
+            ) *
+              this.state.map.cellSize <=
+              (action.effectAreaRadiusFeet ?? Number.POSITIVE_INFINITY)
+        )
+      : action.targetIndex === undefined
+      ? []
+      : [this.state.combatants[action.targetIndex]].filter(
+          (target): target is SimulatorCombatant => !!target && enemies.includes(target)
+        );
+    const movementEvents = this.moveForAction(combatant, action);
+    let result: TurnResult;
+    if (!this.combatResolver.isAlive(combatant)) {
+      result = {
+        events: [`${combatant.getName()} cannot complete ${action.name} after a reaction`],
+        combatantUpdates: [],
+        actionExecuted: false,
+        damageDealt: 0,
+      };
+    } else if (targets.length === 0) {
+      result = {
+        events: [`${action.name} has no valid targets`],
+        combatantUpdates: [],
+        actionExecuted: false,
+        damageDealt: 0,
+      };
+    } else if (action.hasSave || action.inflictsConditions?.length) {
+      result = this.executeSaveAttack(combatant, action, targets);
+    } else if (action.attackBonus !== undefined && action.damageExpression) {
+      result = this.executeAttack(combatant, action);
+    } else {
+      result = {
+        events: [`${combatant.getName()} uses ${action.name}`],
+        combatantUpdates: [],
+        actionExecuted: true,
+        damageDealt: 0,
+      };
+    }
+    result.events.unshift(...movementEvents);
+    this.state.turnCount++;
+    combatant.recordAction('action_other');
+    combatant.abilityUses[action.name] = (combatant.abilityUses[action.name] ?? 0) + 1;
+    this.recordTurnLog(combatant, action, result, actorHpBefore);
+  }
+
+  private extractDamage(text: string): { expression: string; type: string } | null {
+    const tag = text.match(/\{@damage\s+([^}]+)\}(?:\s+(\w+))?/i);
+    if (tag) {
+      return {
+        expression: (tag[1] ?? '1d6').replace(/\s+/g, ''),
+        type: (tag[2] ?? 'untyped').toLowerCase(),
+      };
+    }
+    const dice = text.match(/\d+\s*\(\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)\s*\)\s*(\w+)\s+damage/i);
+    if (!dice) return null;
+    return {
+      expression: (dice[1] ?? '1d6').replace(/\s+/g, ''),
+      type: (dice[2] ?? 'untyped').toLowerCase(),
+    };
+  }
+
+  private extractConditions(text: string): string[] {
+    const conditions = [
+      'blinded',
+      'charmed',
+      'frightened',
+      'grappled',
+      'incapacitated',
+      'paralyzed',
+      'petrified',
+      'poisoned',
+      'prone',
+      'restrained',
+      'stunned',
+      'unconscious',
+    ];
+    return conditions.filter(condition => new RegExp(`\\b${condition}\\b`, 'i').test(text));
+  }
+
+  private extractSave(text: string): { ability: ActionCandidate['saveAbility'] } | null {
+    const match = text.match(
+      /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+saving throw/i
+    );
+    if (!match) return null;
+    const ability = match[1]?.slice(0, 3).toLowerCase();
+    return {
+      ability: ability as ActionCandidate['saveAbility'],
+    };
+  }
+
+  private extractAreaRadius(text: string): number | undefined {
+    const within = text.match(/\bwithin\s+(\d+)\s+feet\b/i);
+    if (within) return Number(within[1]);
+    const shape = text.match(/(\d+)[ -]foot (square|cube|sphere|radius|cone|line)/i);
+    if (!shape?.[1]) return undefined;
+    return /square|cube/i.test(shape[2] ?? '') ? Number(shape[1]) / 2 : Number(shape[1]);
+  }
+
+  private conditionScore(condition: string): number {
+    if (condition === 'paralyzed' || condition === 'stunned') return 9;
+    if (condition === 'restrained' || condition === 'frightened') return 6;
+    if (condition === 'blinded' || condition === 'prone') return 4;
+    return 2;
+  }
+
+  private resolveEndOfTurnConditions(combatant: SimulatorCombatant): void {
+    for (let index = combatant.conditions.length - 1; index >= 0; index--) {
+      const condition = combatant.conditions[index];
+      if (!condition || condition.duration < 0) continue;
+      if (condition.saveDC && condition.saveAbility) {
+        const score = combatant.monster[condition.saveAbility] ?? 10;
+        const modifier = Math.floor((score - 10) / 2);
+        if (this.diceRoller.rollD20(modifier) >= condition.saveDC) {
+          combatant.removeCondition(index);
+          continue;
+        }
+      }
+      if (!condition.decrementDuration()) combatant.removeCondition(index);
+    }
+  }
+
+  private cleanupBrokenConcentration(): void {
+    for (const caster of this.state.combatants) {
+      for (const target of this.state.combatants) {
+        target.conditions = target.conditions.filter(
+          condition =>
+            !condition.concentrationSpell ||
+            condition.source !== caster.getName() ||
+            caster.concentratingOn?.name === condition.concentrationSpell
+        );
+      }
+    }
+  }
+
+  private breakConcentration(caster: SimulatorCombatant): void {
+    const activeSpell = caster.concentratingOn?.name;
+    if (!activeSpell) return;
+    for (const target of this.state.combatants) {
+      target.conditions = target.conditions.filter(
+        condition =>
+          condition.source !== caster.getName() || condition.concentrationSpell !== activeSpell
+      );
+    }
+    caster.concentratingOn = null;
+  }
+
+  private triggerReaction(defender: SimulatorCombatant, attacker: SimulatorCombatant): string[] {
+    if (defender.reactionUsed || !this.combatResolver.isAlive(defender)) return [];
+    const ability = this.parser
+      .parseMonsterActions(defender.monster)
+      .find(
+        candidate =>
+          candidate.type === 'reaction' &&
+          candidate.attack &&
+          /\bwhen\b.*\b(hit|hits|damaged|damage|attack|attacked)\b/i.test(
+            candidate.entries.join(' ')
+          )
+      );
+    if (!ability?.attack) return [];
+
+    if (
+      defender.position.distanceTo(attacker.position) * this.state.map.cellSize >
+      this.getAttackRangeFeet(ability.attack)
+    ) {
+      return [];
+    }
+    defender.reactionUsed = true;
+    const result = this.combatResolver.resolveAttack(
+      defender,
+      attacker,
+      ability.attack.attackBonus,
+      ability.attack.damageExpression,
+      false,
+      false,
+      ability.attack.damageType,
+      ability.attack.isRanged,
+      this.state.map
+    );
+    return [
+      result.isHit
+        ? `${defender.getName()} reacts with ${ability.name}, dealing ${result.finalDamage} damage`
+        : `${defender.getName()} reacts with ${ability.name} and misses`,
+    ];
   }
 
   /**
@@ -758,21 +1142,50 @@ export class SimulationEngine {
     spellLevel: number
   ): void {
     const damage = this.spellDamageCandidate(spellName);
-    if (!damage) return;
-
     const spell = this.lookupSpell(spellName);
+    if (!spell) return;
+    const healingExpression = this.spellHealingExpression(spellName, spellLevel);
+    const conditions = spell.conditionInflict ?? [];
+    if (!damage && !healingExpression && conditions.length === 0) return;
     const spellData = this.lookupSpellData(spellName);
-    const averageDamage = this.diceRoller.averageDamage(damage.expression);
-    const score = spellData?.saveDC
+    const averageDamage = damage ? this.diceRoller.averageDamage(damage.expression) : 0;
+    const averageHealing = healingExpression
+      ? this.diceRoller.averageDamage(healingExpression) + this.getSpellcastingModifier(caster)
+      : 0;
+    const score = healingExpression
+      ? averageHealing
+      : conditions.length > 0
+      ? this.conditionScore(conditions[0] ?? '') + (spellData?.saveDC ? 2 : 0)
+      : spellData?.saveDC
       ? averageDamage * 0.75 + spellLevel + 1
       : averageDamage + spellLevel;
     const rangeFeet =
-      spell?.range?.distance?.type === 'feet' ? spell.range.distance.amount : undefined;
+      spell.range?.distance?.type === 'feet'
+        ? spell.range.distance.amount
+        : spell.range?.distance?.type === 'touch'
+        ? 5
+        : undefined;
+    const spellText = spell.entries
+      .map(entry => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
+      .join(' ');
+    const areaMatch = spellText.match(/(\d+)[ -]foot (?:square|cube|sphere|radius|cone|line)/i);
+    const areaRadius = areaMatch ? Number(areaMatch[1]) / 2 : undefined;
+    const isAreaSpell = !!areaMatch;
+    const targets = healingExpression
+      ? this.state.combatants.filter(
+          target =>
+            target.team === caster.team &&
+            target.currentHp >= 0 &&
+            target.currentHp < target.getMaxHp()
+        )
+      : enemies;
 
-    for (const enemy of enemies) {
+    for (const enemy of targets) {
       const targetPosition =
         rangeFeet === undefined
           ? caster.position
+          : healingExpression
+          ? this.findPositionWithinRange(caster, enemy, rangeFeet)
           : this.findPositionWithinRange(caster, enemy, rangeFeet);
       if (!targetPosition) continue;
 
@@ -784,16 +1197,113 @@ export class SimulationEngine {
           ? undefined
           : { x: targetPosition.x, y: targetPosition.y },
         expectedDamage: spellData?.saveDC ? averageDamage * 0.75 : averageDamage,
-        damageExpression: damage.expression,
-        damageType: damage.type,
+        expectedHealing: averageHealing,
+        damageExpression: damage?.expression,
+        damageType: damage?.type,
         resourceCost,
         score,
-        hasSave: !!spellData?.saveDC,
-        saveDC: spellData?.saveDC,
-        saveAbility: spellData?.saveAbility,
+        hasSave:
+          (conditions.length > 0 || !!spellData?.saveDC || !!spellData?.saveAbility) &&
+          !healingExpression,
+        saveDC:
+          spellData?.saveDC ??
+          (conditions.length > 0 || spellData?.saveAbility
+            ? this.getSpellSaveDC(caster)
+            : undefined),
+        saveAbility:
+          spellData?.saveAbility ??
+          (conditions.length > 0 ? this.getSpellSaveAbility(spell) : undefined),
+        conditionsOnFail: conditions,
+        effectDuration: this.spellDurationRounds(spell),
+        effectAreaRadiusFeet: areaRadius,
+        requiresConcentration: !!spell.duration?.some(duration => duration.concentration),
+        healingExpression: healingExpression ?? undefined,
+        effectSpellName: spell.name,
         attackType: 'spell',
+        isAreaAttack: isAreaSpell,
+        targetCount: isAreaSpell ? -1 : 1,
       });
     }
+  }
+
+  private spellHealingExpression(spellName: string, slotLevel: number): string | null {
+    const spell = this.lookupSpell(spellName);
+    if (!spell) return null;
+    const text = spell.entries
+      .map(entry => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
+      .join(' ');
+    const match = text.match(
+      /(?:regains?|regain)\s+(?:hit points equal to\s+)?((?:\d+d\d+)(?:\s*[+-]\s*\d+)?)/i
+    );
+    if (!match?.[1]) return null;
+    let expression = match[1].replace(/\s+/g, '');
+    const higherLevelText =
+      spell.entriesHigherLevel
+        ?.map(entry => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
+        .join(' ') ?? '';
+    const higherLevelDice = higherLevelText.match(/healing increases by\s+(\d+d\d+)/i)?.[1];
+    if (slotLevel > spell.level && higherLevelDice) {
+      const dice = expression.match(/(\d+)d(\d+)/i);
+      const additionalDice = higherLevelDice.match(/(\d+)d(\d+)/i);
+      if (dice && additionalDice && dice[2] === additionalDice[2]) {
+        expression = `${Number(dice[1]) + Number(additionalDice[1]) * (slotLevel - spell.level)}d${
+          dice[2]
+        }`;
+      }
+    }
+    return expression;
+  }
+
+  private spellDurationRounds(spell: SimSpell): number {
+    const duration = spell.duration?.[0];
+    if (!duration || duration.type === 'instant') return 1;
+    const amount = duration.duration?.amount ?? 1;
+    switch (duration.duration?.type) {
+      case 'round':
+        return amount;
+      case 'minute':
+        return amount * 10;
+      case 'hour':
+        return amount * 600;
+      default:
+        return 10;
+    }
+  }
+
+  private getSpellSaveAbility(spell: SimSpell | null): ActionCandidate['saveAbility'] {
+    if (!spell) return undefined;
+    const ability = spell.savingThrow?.[0]?.slice(0, 3).toLowerCase();
+    return ['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(ability ?? '')
+      ? (ability as ActionCandidate['saveAbility'])
+      : undefined;
+  }
+
+  private getSpellcastingModifier(combatant: SimulatorCombatant): number {
+    const spellcasting = Array.isArray(combatant.monster.spellcasting)
+      ? combatant.monster.spellcasting[0]
+      : undefined;
+    const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+    const ability =
+      abilities.find(value => value === spellcasting?.ability?.toLowerCase()) ??
+      (['int', 'wis', 'cha'] as const).reduce((best, value) =>
+        combatant.monster[value] > combatant.monster[best] ? value : best
+      );
+    return Math.floor(((combatant.monster[ability] ?? 10) - 10) / 2);
+  }
+
+  private getSpellSaveDC(combatant: SimulatorCombatant): number {
+    const spellcasting = Array.isArray(combatant.monster.spellcasting)
+      ? combatant.monster.spellcasting
+      : [];
+    const header = spellcasting
+      .flatMap(entry => entry.headerEntries ?? [])
+      .map(entry => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
+      .join(' ');
+    const match = header.match(/(?:spell save )?DC\s+(\d+)/i);
+    return Number(
+      match?.[1] ??
+        8 + (combatant.profile?.proficiencyBonus ?? 2) + this.getSpellcastingModifier(combatant)
+    );
   }
 
   private getAttackRangeFeet(attack: ParsedAttack): number {
@@ -892,17 +1402,19 @@ export class SimulationEngine {
     if (dcMatch) {
       return { saveDC: parseInt(dcMatch[1] ?? '0', 10) };
     }
-    const saveAbilityMatch = text.match(/(Str|Dex|Con|Int|Wis|Cha) Save/i);
+    const saveAbilityMatch = text.match(
+      /(Str(?:ength)?|Dex(?:terity)?|Con(?:stitution)?|Int(?:elligence)?|Wis(?:dom)?|Cha(?:risma)?)\s+(?:saving throw|save)/i
+    );
     if (saveAbilityMatch) {
       const abilityMap: Record<string, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'> = {
-        Str: 'str',
-        Dex: 'dex',
-        Con: 'con',
-        Int: 'int',
-        Wis: 'wis',
-        Cha: 'cha',
+        str: 'str',
+        dex: 'dex',
+        con: 'con',
+        int: 'int',
+        wis: 'wis',
+        cha: 'cha',
       };
-      const ability = saveAbilityMatch[1] ? saveAbilityMatch[1].toLowerCase() : 'dex';
+      const ability = saveAbilityMatch[1]?.slice(0, 3).toLowerCase() ?? 'dex';
       return { saveAbility: abilityMap[ability] ?? 'dex' };
     }
 
@@ -954,7 +1466,7 @@ export class SimulationEngine {
         Math.floor(((combatant.monster.str || 10) - 10) / 2),
         Math.floor(((combatant.monster.dex || 10) - 10) / 2)
       ) + (combatant.profile?.proficiencyBonus ?? 2);
-    const damageExpr = action.damageExpression ?? '1d6';
+    const damageExpr = action.damageExpression ?? '0';
     const damageType = Array.isArray(action.damageType)
       ? action.damageType[0] ?? 'bludgeoning'
       : action.damageType ?? 'bludgeoning';
@@ -1010,6 +1522,7 @@ export class SimulationEngine {
       this.state.map
     );
     const targetHpAfter = target.currentHp;
+    const reactionEvents = result.isHit ? this.triggerReaction(target, combatant) : [];
 
     let eventMsg: string;
     if (!result.isHit) {
@@ -1034,7 +1547,7 @@ export class SimulationEngine {
     }
 
     return {
-      events: [eventMsg],
+      events: [eventMsg, ...reactionEvents],
       combatantUpdates: [],
       actionExecuted: result.isHit,
       damageDealt: result.finalDamage,
@@ -1051,8 +1564,15 @@ export class SimulationEngine {
     action: ActionCandidate,
     enemies: SimulatorCombatant[]
   ): TurnResult {
+    const areaCenter =
+      action.targetIndex !== undefined ? this.state.combatants[action.targetIndex] : undefined;
     const candidateTargets = action.isAreaAttack
-      ? enemies
+      ? enemies.filter(
+          target =>
+            !areaCenter ||
+            areaCenter.position.distanceTo(target.position) * this.state.map.cellSize <=
+              (action.effectAreaRadiusFeet ?? Number.POSITIVE_INFINITY)
+        )
       : action.targetIndex !== undefined
       ? [this.state.combatants[action.targetIndex] as SimulatorCombatant].filter(Boolean)
       : enemies;
@@ -1074,25 +1594,11 @@ export class SimulationEngine {
       candidateTargets,
       saveDC,
       damageExpr,
-      saveAbility as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha',
+      saveAbility,
       true,
       conditions.map(condition => condition.condition),
-      conditions.map(condition => condition.escape ?? 1)
+      conditions.map(condition => action.effectDuration ?? condition.escape ?? 1)
     );
-
-    for (const target of candidateTargets) {
-      const result = saveResults.find(r => r.targetName === target.getName());
-      if (conditions.length > 0 && (!result || !result.succeeded)) {
-        for (const condition of conditions) {
-          this.combatResolver.applyCondition(
-            target,
-            condition.condition,
-            condition.escape ?? 1,
-            combatant.getName()
-          );
-        }
-      }
-    }
 
     const totalDamage = saveResults.reduce((sum, result) => sum + result.finalDamage, 0);
     const events = saveResults.map(
@@ -1165,25 +1671,54 @@ export class SimulationEngine {
     // PHASE 2: Spell save mechanics
     const hasSave = action.hasSave === true;
 
-    if (hasSave && dmgType) {
+    if (action.healingExpression) {
+      const target =
+        action.targetIndex !== undefined ? this.state.combatants[action.targetIndex] : undefined;
+      if (!target || target.team !== combatant.team || target.currentHp < 0) {
+        return {
+          events: [`No valid ally for ${spellName}`],
+          combatantUpdates: [],
+          actionExecuted: false,
+          damageDealt: 0,
+        };
+      }
+      const hpBefore = target.currentHp;
+      const amount = Math.max(
+        0,
+        this.diceRoller.parseDamageExpression(action.healingExpression) +
+          this.getSpellcastingModifier(combatant)
+      );
+      target.heal(amount);
+      const healing = target.currentHp - hpBefore;
+      return {
+        events: [
+          `${combatant.getName()} casts ${spellName} on ${target.getName()}, restoring ${healing} HP`,
+        ],
+        combatantUpdates: [],
+        actionExecuted: true,
+        damageDealt: 0,
+        healingDone: healing,
+        targetName: target.getName(),
+        targetHpBefore: hpBefore,
+        targetHpAfter: target.currentHp,
+      };
+    }
+
+    if ((hasSave && dmgType) || action.conditionsOnFail?.length) {
       // Spell requires a saving throw — apply to all living enemies
-      const saveDC =
-        action.saveDC ??
-        Math.max(
-          8,
-          spellLevel +
-            Math.floor(combatant.monster.wis || 10) +
-            (combatant.profile?.proficiencyBonus ?? 2)
-        );
-      const saveAbility = action.saveAbility ?? 'dex';
-      const areaAttack = combatant.profile?.attacks.find(attack => attack.name === action.name);
-      const areaRange = areaAttack ? this.getAttackRangeFeet(areaAttack) : Number.POSITIVE_INFINITY;
+      const saveDC = action.saveDC ?? this.getSpellSaveDC(combatant);
+      const saveAbility =
+        action.saveAbility ?? this.getSpellSaveAbility(this.lookupSpell(spellName)) ?? 'dex';
+      const areaCenter =
+        action.targetIndex !== undefined ? this.state.combatants[action.targetIndex] : undefined;
+      const areaRadiusCells =
+        (action.effectAreaRadiusFeet ?? Number.POSITIVE_INFINITY) / this.state.map.cellSize;
 
       // NEW: Prefer attackDetails for target determination
       const validTargets = action.isAreaAttack
         ? enemies.filter(
             target =>
-              combatant.position.distanceTo(target.position) * this.state.map.cellSize <= areaRange
+              !!areaCenter && areaCenter.position.distanceTo(target.position) <= areaRadiusCells
           )
         : action.targetIndex !== undefined
         ? [this.state.combatants[action.targetIndex] as SimulatorCombatant].filter(
@@ -1199,19 +1734,43 @@ export class SimulationEngine {
         };
       }
 
+      const targetHpBefore = validTargets[0]?.currentHp;
       const saveResults = this.combatResolver.resolveSave(
         combatant,
         validTargets,
         saveDC,
-        damageExpr || '1d6',
+        damageExpr || '0',
         saveAbility as 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha',
         true,
-        undefined,
-        undefined
+        action.conditionsOnFail,
+        action.effectDuration ?? 1
       );
 
       const totalDamage = saveResults.reduce((sum, r) => sum + r.finalDamage, 0);
       combatant.totalDamageDealt += totalDamage;
+      if (action.requiresConcentration) {
+        this.breakConcentration(combatant);
+        combatant.concentratingOn = {
+          name: action.effectSpellName ?? spellName,
+          level: spellLevel,
+        };
+      }
+      if (action.conditionsOnFail?.length) {
+        for (const target of validTargets) {
+          for (const condition of target.conditions) {
+            if (
+              condition.source === combatant.getName() &&
+              action.conditionsOnFail.includes(condition.type)
+            ) {
+              condition.saveDC = saveDC;
+              condition.saveAbility = saveAbility ?? 'dex';
+              condition.concentrationSpell = action.requiresConcentration
+                ? action.effectSpellName ?? spellName
+                : undefined;
+            }
+          }
+        }
+      }
 
       const events = saveResults.map(
         r =>
@@ -1228,6 +1787,10 @@ export class SimulationEngine {
         combatantUpdates: [],
         actionExecuted: true,
         damageDealt: totalDamage,
+        healingDone: 0,
+        targetName: saveResults[0]?.targetName,
+        targetHpBefore,
+        targetHpAfter: validTargets[0]?.currentHp,
         saveResult: firstSaveResult
           ? {
               targetName: firstSaveResult.targetName,
@@ -1316,6 +1879,7 @@ export class SimulationEngine {
       outcome: {
         success: result.actionExecuted,
         damageDealt: result.damageDealt,
+        healingDone: result.healingDone,
         isCrit: result.isCrit,
         targetName: result.targetName,
         targetHpBefore: result.targetHpBefore,

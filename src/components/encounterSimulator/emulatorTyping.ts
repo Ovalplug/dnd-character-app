@@ -88,11 +88,13 @@ export interface ParsedAbility {
   name: string;
   type: 'action' | 'legendary' | 'reaction' | 'lair' | 'mythic';
   costDescription: string;
+  actionCost: number;
   entries: string[];
   spellReference?: string;
   dc?: number;
   requiresConcentration?: boolean;
   rechargeRoll?: string;
+  attack?: ParsedAttack;
 }
 
 /** One group of dice within a damage roll (e.g. the "2d8" in "2d8+3"). */
@@ -202,6 +204,15 @@ export interface ActionCandidate {
     isAtWill?: boolean;
     dailySpellKey?: string;
   };
+  specialActionType?: 'legendary' | 'lair' | 'reaction';
+  specialActionCost?: number;
+  specialActionText?: string;
+  conditionsOnFail?: string[];
+  effectDuration?: number;
+  effectAreaRadiusFeet?: number;
+  requiresConcentration?: boolean;
+  healingExpression?: string;
+  effectSpellName?: string;
   damageExpression?: string;
   damageType?: string | string[];
   damageTypes?: string[];
@@ -229,6 +240,7 @@ export interface TurnResult {
   combatantUpdates: Partial<SimulatorCombatant>[];
   actionExecuted: boolean;
   damageDealt?: number;
+  healingDone?: number;
   targetName?: string;
   targetHpBefore?: number;
   targetHpAfter?: number;
@@ -250,6 +262,7 @@ export interface TurnEvent {
   outcome: {
     success: boolean;
     damageDealt?: number;
+    healingDone?: number;
     isCrit?: boolean;
     targetName?: string;
     targetHpBefore?: number;
@@ -277,6 +290,14 @@ export interface SimSpell {
       amount?: number;
     };
   };
+  conditionInflict?: string[];
+  savingThrow?: string[];
+  duration?: Array<{
+    type?: string;
+    duration?: { type?: string; amount?: number };
+    concentration?: boolean;
+  }>;
+  entriesHigherLevel?: (string | object)[];
   /** Save DC extracted from entries (e.g., "DC 15"). Null if spell deals direct damage. */
   saveDC?: number;
   /** Primary save ability extracted from entries (e.g., "dex"). Null if no save. */
@@ -595,11 +616,24 @@ export class Condition {
   public type: string;
   public duration: number;
   public source: string | undefined;
+  public saveDC: number | undefined;
+  public saveAbility: ActionCandidate['saveAbility'];
+  public concentrationSpell: string | undefined;
 
-  constructor(type: string, duration: number, source?: string) {
+  constructor(
+    type: string,
+    duration: number,
+    source?: string,
+    saveDC?: number,
+    saveAbility?: ActionCandidate['saveAbility'],
+    concentrationSpell?: string
+  ) {
     this.type = type;
     this.duration = duration;
     this.source = source;
+    this.saveDC = saveDC;
+    this.saveAbility = saveAbility;
+    this.concentrationSpell = concentrationSpell;
   }
 
   decrementDuration(): boolean {
@@ -615,7 +649,14 @@ export class Condition {
   }
 
   clone(): Condition {
-    return new Condition(this.type, this.duration, this.source);
+    return new Condition(
+      this.type,
+      this.duration,
+      this.source,
+      this.saveDC,
+      this.saveAbility,
+      this.concentrationSpell
+    );
   }
 }
 
