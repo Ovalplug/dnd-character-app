@@ -894,9 +894,6 @@ export class SimulationEngine {
     }
     if (!bestTarget || !bestPosition) return null;
 
-    const multiattackBonus = sequence.length > 1 ? 12 : 6;
-    const freeActionBonus = Math.max(0, combatant.profile.multiattackCount - 1) * 4;
-
     return {
       type: 'attack',
       name: 'Multiattack',
@@ -908,7 +905,7 @@ export class SimulationEngine {
       damageExpression: 'multiattack',
       damageType: 'varies',
       attackBonus: combatant.profile.attacks[0]?.attackBonus ?? 0,
-      score: expectedDamage + multiattackBonus + freeActionBonus,
+      score: expectedDamage,
       attackType,
       targetCount,
       isAreaAttack: false,
@@ -1201,7 +1198,8 @@ export class SimulationEngine {
     const damage = this.spellDamageCandidate(spellName);
     const spell = this.lookupSpell(spellName);
     if (!spell) return;
-    const healingExpression = this.spellHealingExpression(spellName, spellLevel);
+    const effectiveSpellLevel = resourceCost.spellSlot ?? spell.level ?? spellLevel;
+    const healingExpression = this.spellHealingExpression(spellName, effectiveSpellLevel);
     const conditions = spell.conditionInflict ?? [];
     if (!damage && !healingExpression && conditions.length === 0) return;
     const spellData = this.lookupSpellData(spellName);
@@ -1209,13 +1207,16 @@ export class SimulationEngine {
     const averageHealing = healingExpression
       ? this.diceRoller.averageDamage(healingExpression) + this.getSpellcastingModifier(caster)
       : 0;
-    const score = healingExpression
-      ? averageHealing
-      : conditions.length > 0
-      ? this.conditionScore(conditions[0] ?? '') + (spellData?.saveDC ? 2 : 0)
-      : spellData?.saveDC
-      ? averageDamage * 0.75 + spellLevel + 1
-      : averageDamage + spellLevel;
+    const hasSave = !!spellData?.saveDC || !!spellData?.saveAbility;
+    const expectedDamagePerTarget = averageDamage * (hasSave ? 0.75 : 1);
+    const damageScore =
+      expectedDamagePerTarget +
+      effectiveSpellLevel +
+      (resourceCost.dailySpellKey || resourceCost.spellSlot ? 4 : 0);
+    const conditionScore =
+      conditions.length > 0
+        ? this.conditionScore(conditions[0] ?? '') + (spellData?.saveDC ? 2 : 0)
+        : 0;
     const rangeFeet =
       spell.range?.distance?.type === 'feet'
         ? spell.range.distance.amount
@@ -1225,8 +1226,11 @@ export class SimulationEngine {
     const spellText = spell.entries
       .map(entry => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
       .join(' ');
-    const areaMatch = spellText.match(/(\d+)[ -]foot (?:square|cube|sphere|radius|cone|line)/i);
-    const areaRadius = areaMatch ? Number(areaMatch[1]) / 2 : undefined;
+    const areaMatch = spellText.match(/(\d+)[ -]foot(?:-| )(square|cube|sphere|radius|cone)/i);
+    const areaRadius =
+      areaMatch?.[1] && areaMatch[2]
+        ? Number(areaMatch[1]) * (areaMatch[2].toLowerCase() === 'radius' ? 1 : 0.5)
+        : undefined;
     const isAreaSpell = !!areaMatch;
     const targets = healingExpression
       ? this.state.combatants.filter(
@@ -1246,6 +1250,15 @@ export class SimulationEngine {
           : this.findPositionWithinRange(caster, enemy, rangeFeet);
       if (!targetPosition) continue;
 
+      const areaTargets = isAreaSpell
+        ? enemies.filter(
+            target =>
+              targetPosition.distanceTo(target.position) * this.state.map.cellSize <=
+              (areaRadius ?? 0)
+          ).length
+        : 1;
+      const targetMultiplier = Math.max(1, areaTargets);
+      const expectedDamage = expectedDamagePerTarget * targetMultiplier;
       candidates.push({
         type: 'cast_spell',
         name: `Cast ${spellName}`,
@@ -1253,12 +1266,16 @@ export class SimulationEngine {
         targetPosition: targetPosition.equals(caster.position)
           ? undefined
           : { x: targetPosition.x, y: targetPosition.y },
-        expectedDamage: spellData?.saveDC ? averageDamage * 0.75 : averageDamage,
+        expectedDamage,
         expectedHealing: averageHealing,
         damageExpression: damage?.expression,
         damageType: damage?.type,
         resourceCost,
-        score,
+        score: healingExpression
+          ? averageHealing
+          : conditions.length > 0
+          ? conditionScore
+          : damageScore * targetMultiplier,
         hasSave:
           (conditions.length > 0 || !!spellData?.saveDC || !!spellData?.saveAbility) &&
           !healingExpression,
@@ -1504,14 +1521,19 @@ export class SimulationEngine {
     const damageType = spell.damageInflict[0] ?? 'untyped';
     const text = spell.entries.map(e => (typeof e === 'string' ? e : JSON.stringify(e))).join(' ');
 
-    const tagMatch = text.match(/\{@(?:damage|dice)\s+([^}]+)\}/i);
-    if (tagMatch) {
-      return { expression: (tagMatch[1] ?? '1d6').replace(/\s+/g, ''), type: damageType };
-    }
-
-    const plainMatch = text.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+(?:\w+\s+)?damage/i);
-    if (plainMatch) {
-      return { expression: (plainMatch[1] ?? '1d6').replace(/\s+/g, ''), type: damageType };
+    const taggedExpressions = Array.from(text.matchAll(/\{@(?:damage|dice)\s+([^}]+)\}/gi))
+      .map(match => match[1]?.replace(/\s+/g, ''))
+      .filter((expression): expression is string => !!expression);
+    const plainExpressions = Array.from(
+      text.matchAll(
+        /(?:\((\d+d\d+(?:\s*[+-]\s*\d+)*)\)\s+(?:[\w-]+\s+)?damage|(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+(?:[\w-]+\s+)?damage)/gi
+      )
+    )
+      .map(match => (match[1] ?? match[2])?.replace(/\s+/g, ''))
+      .filter((expression): expression is string => !!expression);
+    const expressions = taggedExpressions.length > 0 ? taggedExpressions : plainExpressions;
+    if (expressions.length > 0) {
+      return { expression: expressions.join('+'), type: damageType };
     }
 
     return { expression: `${Math.max(1, spell.level)}d6`, type: damageType };

@@ -393,6 +393,85 @@ describe('simulator quality review', () => {
     expect(combatants[1].currentHp).toBeLessThan(30);
   });
 
+  it('uses a damaging limited-use spell when its expected value beats Multiattack', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(10, 5),
+        combatants: [
+          {
+            monster: makeMonster('Evoker Wizard', {
+              int: 18,
+              spellcasting: [
+                {
+                  name: 'Innate Spellcasting',
+                  headerEntries: ['The evoker casts spells with a spell save DC 15.'],
+                  daily: { '1e': ['lightning bolt'] },
+                  ability: 'int',
+                },
+              ],
+              action: [
+                {
+                  name: 'Multiattack',
+                  entries: ['The evoker makes two Arcane Burst attacks.'],
+                },
+                {
+                  name: 'Arcane Burst',
+                  entries: [
+                    'Melee or Ranged Spell Attack: +7 to hit, reach 5 ft. or range 120 ft., one target. 20 (3d10 + 3) force damage.',
+                  ],
+                  attackDetails: {
+                    type: 'melee',
+                    range: 120,
+                    toHit: 7,
+                    targets: 1,
+                    damage: [{ type: 'force', damage: '3d10+3' }],
+                  },
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(1, 2),
+          },
+          {
+            monster: makeMonster('Target', { ac: [{ ac: 15 }] }),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(3, 2),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+        spellMap: {
+          'lightning bolt': {
+            name: 'Lightning Bolt',
+            level: 3,
+            damageInflict: ['lightning'],
+            savingThrow: ['dexterity'],
+            entries: [
+              'A stroke of lightning forming a line 100 feet long blasts out from you. Each creature in the line must make a Dexterity saving throw. A creature takes 8d6 lightning damage on a failed save, or half as much on a successful one.',
+            ],
+            range: { distance: { type: 'feet', amount: 100 } },
+          },
+        },
+      } as any,
+      () => 0.5
+    );
+
+    const combatants = (engine as any).state.combatants;
+    const candidates = (engine as any).buildActionCandidates(combatants[0], [combatants[1]]);
+    const lightningBolt = candidates.find(
+      (candidate: any) => candidate.name === 'Cast lightning bolt'
+    );
+    const multiattack = candidates.find((candidate: any) => candidate.name === 'Multiattack');
+
+    expect(lightningBolt?.score).toBeGreaterThan(multiattack?.score);
+    (engine as any).executeTurn(combatants[0]);
+    expect((engine as any).turnEvents[0].actionTaken.name).toBe('Cast lightning bolt');
+    expect(combatants[0].dailySpellUses['lightning bolt'].used).toBe(1);
+    expect(combatants[1].currentHp).toBeLessThan(combatants[1].getMaxHp());
+  });
+
   it('dashes instead of taking a ranged multiattack through a wall', () => {
     const map = makeGameMap(10, 5);
     for (let y = 0; y < 5; y++) {
