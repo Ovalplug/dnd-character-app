@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { SimulationConfig, SimulationResult, ResourceMode } from '../types';
+import type { SimulationConfig, SimulationResult, ResourceMode, SimSpell } from '../types';
 import { SimulationEngine } from '../components/encounterSimulator/simulationEngine';
 import { useDataStore } from './dataStore';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,6 +18,14 @@ interface BatchRun {
 }
 
 const RESOURCE_MODE_STORAGE_KEY = 'dnd-app-sim-resource-mode';
+
+function buildSpellMap(spells: SimSpell[]): Record<string, SimSpell> {
+  const spellMap: Record<string, SimSpell> = {};
+  for (const spell of spells) {
+    if (spell?.name) spellMap[spell.name.toLowerCase()] = spell;
+  }
+  return spellMap;
+}
 
 export const useSimulationStore = defineStore('simulation', () => {
   const currentSimulation = ref<SimulationResult | null>(null);
@@ -48,11 +56,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         try {
           const dataStore = useDataStore();
 
-          // Build lowercase-keyed spell map once for the whole batch
-          const spellMap: Record<string, any> = {};
-          for (const spell of dataStore.spells) {
-            if (spell?.name) spellMap[spell.name.toLowerCase()] = spell;
-          }
+          const spellMap = buildSpellMap(dataStore.spells);
 
           const results: SplitTestResults = {} as SplitTestResults;
           const modes: ResourceMode[] = ['low', 'balanced', 'max'];
@@ -117,6 +121,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       setTimeout(() => {
         try {
           const runs: BatchRun[] = [];
+          const spellMap = buildSpellMap(useDataStore().spells);
           const baseSeed = seed || `batch-${Date.now()}-${Math.random()}`;
 
           for (let runNum = 0; runNum < numberOfRuns; runNum++) {
@@ -126,7 +131,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
             for (let i = 0; i < modes.length; i++) {
               const mode = modes[i] as ResourceMode;
-              const modeConfig: SimulationConfig = { ...config, resourceMode: mode };
+              const modeConfig: SimulationConfig = { ...config, resourceMode: mode, spellMap };
 
               // Create seeded PRNG for each mode run
               const modeSeed = `${runSeed}-${mode}`;
