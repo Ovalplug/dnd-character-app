@@ -8,6 +8,7 @@ import type {
   SimulationConfig,
   SimulationResult,
   ActionCandidate,
+  ParsedAttack,
   TurnResult,
   SimSpell,
   DamageRoll,
@@ -220,12 +221,15 @@ export class SimulationEngine {
         c => c.team !== combatant.team && this.combatResolver.isAlive(c)
       );
 
+      const isMultiattack =
+        selectedCandidate.isMultiattack ||
+        selectedCandidate.name.trim().toLowerCase() === 'multiattack';
       const isSaveAttack =
         !!selectedCandidate.saveDC ||
         !!selectedCandidate.hasSave ||
         !!selectedCandidate.inflictsConditions?.some(condition => condition.save);
 
-      if (selectedCandidate.type === 'attack' && isSaveAttack) {
+      if (selectedCandidate.type === 'attack' && isSaveAttack && !isMultiattack) {
         const turnResult = this.executeSaveAttack(combatant, selectedCandidate, liveEnemies);
         this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
         return;
@@ -234,14 +238,10 @@ export class SimulationEngine {
       // Check for flanking: apply flanking conditions to enemies adjacent to allies
       this.applyFlanking(combatant);
 
-      if (profile?.hasMultiattack && profile.multiattackSequence?.length) {
-        // Sequence-based multiattack
-        for (const seqItem of profile.multiattackSequence) {
-          const seqAttack = profile.attacks.find(
-            a => a.name.toLowerCase() === seqItem.attackName.toLowerCase()
-          );
-
-          for (let i = 0; i < seqItem.count; i++) {
+      if (isMultiattack && profile?.hasMultiattack) {
+        const attackResults: TurnResult[] = [];
+        for (const { attack, count } of this.getMultiattackAttacks(combatant)) {
+          for (let i = 0; i < count; i++) {
             const liveEnemies = this.state.combatants.filter(
               c => c.team !== combatant.team && this.combatResolver.isAlive(c)
             );
@@ -254,54 +254,43 @@ export class SimulationEngine {
             const useTarget =
               origTarget && this.combatResolver.isAlive(origTarget) ? origTarget : liveEnemies[0]!;
 
-            const attackAction: ActionCandidate = seqAttack
-              ? {
-                  type: 'attack',
-                  name: seqAttack.name,
-                  targetIndex: this.state.combatants.indexOf(useTarget),
-                  damageExpression: seqAttack.damageExpression,
-                  damageType: seqAttack.damageType,
-                  attackBonus: seqAttack.attackBonus,
-                  score: selectedCandidate.score,
-                }
-              : { ...selectedCandidate, targetIndex: this.state.combatants.indexOf(useTarget) };
-
-            const turnResult = this.executeAttack(combatant, attackAction);
-            this.recordTurnLog(combatant, attackAction, turnResult, actorHpBefore);
+            const attackAction = this.toAttackCandidate(
+              attack,
+              this.state.combatants.indexOf(useTarget),
+              selectedCandidate.score
+            );
+            attackResults.push(
+              attackAction.hasSave
+                ? this.executeSaveAttack(combatant, attackAction, liveEnemies)
+                : this.executeAttack(combatant, attackAction)
+            );
             if (this.isSimulationOver()) break;
           }
           if (this.isSimulationOver()) break;
         }
-      } else {
-        // Count-based multiattack or single attack
-        const attackCount =
-          profile?.hasMultiattack && profile.multiattackCount > 1 ? profile.multiattackCount : 1;
 
-        for (let i = 0; i < attackCount; i++) {
-          const liveEnemies = this.state.combatants.filter(
-            c => c.team !== combatant.team && this.combatResolver.isAlive(c)
+        const combinedResult = this.combineAttackResults(attackResults);
+        if (attackResults.length === 0) {
+          combinedResult.events.push(
+            `${combatant.getName()} has no parsed attacks for Multiattack`
           );
-          if (liveEnemies.length === 0) break;
-
-          let attackAction = selectedCandidate;
-          const origTarget =
-            selectedCandidate.targetIndex !== undefined
-              ? this.state.combatants[selectedCandidate.targetIndex] ?? null
-              : null;
-          const origTargetDead = origTarget === null || !this.combatResolver.isAlive(origTarget);
-          if (origTargetDead) {
-            const fallback = liveEnemies[0];
-            if (!fallback) break;
-            attackAction = {
-              ...selectedCandidate,
-              targetIndex: this.state.combatants.indexOf(fallback),
-            };
-          }
-
-          const turnResult = this.executeAttack(combatant, attackAction);
-          this.recordTurnLog(combatant, attackAction, turnResult, actorHpBefore);
-          if (this.isSimulationOver()) break;
         }
+        this.recordTurnLog(combatant, selectedCandidate, combinedResult, actorHpBefore);
+      } else if (isMultiattack) {
+        this.recordTurnLog(
+          combatant,
+          selectedCandidate,
+          {
+            events: [`${combatant.getName()} has no usable Multiattack sequence`],
+            combatantUpdates: [],
+            actionExecuted: false,
+            damageDealt: 0,
+          },
+          actorHpBefore
+        );
+      } else {
+        const turnResult = this.executeAttack(combatant, selectedCandidate);
+        this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
       }
     }
   }
@@ -365,15 +354,163 @@ export class SimulationEngine {
     }
   }
 
+  private buildMultiattackCandidate(
+    combatant: SimulatorCombatant,
+    enemies: SimulatorCombatant[]
+  ): ActionCandidate | null {
+    if (!combatant.profile?.hasMultiattack || combatant.profile.attacks.length === 0) {
+      return null;
+    }
+
+    const sequence = this.getMultiattackAttacks(combatant);
+
+    let expectedDamage = 0;
+    let attackType: 'melee' | 'ranged' | 'spell' | 'ability' | undefined;
+    let targetCount = 0;
+
+    for (const { attack, count } of sequence) {
+      let bestEnemyDamage = 0;
+
+      for (const enemy of enemies) {
+        const targetAC = enemy.getAc();
+        const hitChance = Math.max(
+          0.05,
+          Math.min(0.95, (21 - Math.max(0, targetAC - attack.attackBonus)) / 20)
+        );
+        const avgDmg = this.diceRoller.averageDamage(attack.damageExpression);
+        const ad = attack.attackDetails;
+        const saveBasedDamage = ad?.save
+          ? avgDmg * 0.75 + (ad.inflictsConditions?.length ? 2 : 0)
+          : avgDmg;
+        const areaMultiplier = ad && (ad.targets === -1 || ad.targets === 'all') ? 2 : 1;
+        const candidateDamage = hitChance * (ad?.save ? saveBasedDamage : avgDmg) * areaMultiplier;
+        if (candidateDamage > bestEnemyDamage) {
+          bestEnemyDamage = candidateDamage;
+        }
+      }
+
+      expectedDamage += bestEnemyDamage * count;
+      targetCount += count;
+      if (!attackType && attack.attackDetails?.type) {
+        attackType = attack.attackDetails.type;
+      }
+    }
+
+    const targetIndex = enemies[0] ? this.state.combatants.indexOf(enemies[0]) : undefined;
+    const multiattackBonus = sequence.length > 1 ? 12 : 6;
+    const freeActionBonus = Math.max(0, combatant.profile.multiattackCount - 1) * 4;
+
+    return {
+      type: 'attack',
+      name: 'Multiattack',
+      targetIndex,
+      expectedDamage,
+      damageExpression: 'multiattack',
+      damageType: 'varies',
+      attackBonus: combatant.profile.attacks[0]?.attackBonus ?? 0,
+      score: expectedDamage + multiattackBonus + freeActionBonus,
+      attackType,
+      targetCount,
+      isAreaAttack: false,
+      isMultiattack: true,
+    };
+  }
+
+  private getMultiattackAttacks(
+    combatant: SimulatorCombatant
+  ): Array<{ attack: ParsedAttack; count: number }> {
+    const profile = combatant.profile;
+    if (!profile || profile.attacks.length === 0) return [];
+
+    const sequence = profile.multiattackSequence?.length
+      ? profile.multiattackSequence
+      : [{ attackName: profile.attacks[0]!.name, count: profile.multiattackCount }];
+    const fallbackAttack = profile.attacks.reduce((best, attack) =>
+      this.diceRoller.averageDamage(attack.damageExpression) >
+      this.diceRoller.averageDamage(best.damageExpression)
+        ? attack
+        : best
+    );
+
+    return sequence.flatMap(step => {
+      if (!Number.isInteger(step.count) || step.count <= 0) return [];
+      const attack =
+        profile.attacks.find(
+          candidate =>
+            this.normalizeAttackName(candidate.name) === this.normalizeAttackName(step.attackName)
+        ) ?? fallbackAttack;
+      return [{ attack, count: step.count }];
+    });
+  }
+
+  private normalizeAttackName(name: string): string {
+    return name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/s$/, '');
+  }
+
+  private toAttackCandidate(
+    attack: ParsedAttack,
+    targetIndex: number,
+    score: number
+  ): ActionCandidate {
+    return {
+      type: 'attack',
+      name: attack.name,
+      targetIndex,
+      damageExpression: attack.damageExpression,
+      damageType: attack.damageType,
+      attackBonus: attack.attackBonus,
+      score,
+      attackType: attack.attackDetails?.type,
+      hasSave: !!attack.attackDetails?.save,
+      saveDC: attack.attackDetails?.save?.dc,
+      saveAbility: attack.attackDetails?.save?.ability as ActionCandidate['saveAbility'],
+      inflictsConditions: attack.attackDetails?.inflictsConditions,
+      damageOptions: attack.damageOptions,
+      isAreaAttack: attack.attackDetails?.targets === -1 || attack.attackDetails?.targets === 'all',
+      targetCount:
+        typeof attack.attackDetails?.targets === 'number'
+          ? attack.attackDetails.targets
+          : undefined,
+    };
+  }
+
+  private combineAttackResults(results: TurnResult[]): TurnResult {
+    return {
+      events: results.flatMap(result => result.events),
+      combatantUpdates: results.flatMap(result => result.combatantUpdates),
+      actionExecuted: results.some(result => result.actionExecuted),
+      damageDealt: results.reduce((total, result) => total + (result.damageDealt ?? 0), 0),
+      isCrit: results.some(result => result.isCrit),
+    };
+  }
+
   private buildActionCandidates(
     combatant: SimulatorCombatant,
     enemies: SimulatorCombatant[]
   ): ActionCandidate[] {
     const candidates: ActionCandidate[] = [];
 
+    const multiattackCandidate = this.buildMultiattackCandidate(combatant, enemies);
+    if (multiattackCandidate) {
+      candidates.push(multiattackCandidate);
+    }
+
     // Add attack candidates — score by expected damage, do NOT roll
     if (combatant.profile && combatant.profile.attacks.length > 0) {
+      const multiattackAttackNames = new Set(
+        multiattackCandidate
+          ? this.getMultiattackAttacks(combatant).map(({ attack }) =>
+              this.normalizeAttackName(attack.name)
+            )
+          : []
+      );
+
       for (const attack of combatant.profile.attacks) {
+        if (multiattackAttackNames.has(this.normalizeAttackName(attack.name))) continue;
+
         for (const enemy of enemies) {
           const targetAC = enemy.getAc();
           const hitChance = Math.max(
@@ -391,13 +528,16 @@ export class SimulationEngine {
             if (normalized.includes('restrained')) return total + 5;
             if (normalized.includes('prone')) return total + 2;
             if (normalized.includes('charmed')) return total + 4;
-            if (normalized.includes('stunned') || normalized.includes('paralyzed')) return total + 8;
+            if (normalized.includes('stunned') || normalized.includes('paralyzed'))
+              return total + 8;
             if (normalized.includes('blinded')) return total + 2;
             return total + 1;
           }, 0);
           const areaMultiplier = ad && (ad.targets === -1 || ad.targets === 'all') ? 2 : 1;
           const expectedDmg = hitChance * (ad?.save ? saveBasedDamage : avgDmg) * areaMultiplier;
-          const damageTypes = attack.damageOptions?.map(option => option.type) ?? [attack.damageType];
+          const damageTypes = attack.damageOptions?.map(option => option.type) ?? [
+            attack.damageType,
+          ];
 
           candidates.push({
             type: 'attack',

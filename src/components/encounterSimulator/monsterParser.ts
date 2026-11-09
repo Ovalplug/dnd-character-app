@@ -294,7 +294,22 @@ export class MonsterParser {
         if (/^multiattack$/i.test(name)) {
           hasMultiattack = true;
 
-          const parsedMultiattack = this.parseMultiattackProse(text);
+          const structuredMultiattack: Array<{ attackName: string; count: number }> = Array.isArray(
+            e.doesAttacks
+          )
+            ? e.doesAttacks.flatMap((attack: { name?: string; number?: number }) => {
+                const attackName = attack.name?.trim();
+                const count = Number(attack.number);
+                return attackName && Number.isInteger(count) && count > 0
+                  ? [{ attackName, count }]
+                  : [];
+              })
+            : [];
+          const parsedMultiattack =
+            structuredMultiattack.length > 0
+              ? structuredMultiattack
+              : this.parseMultiattackProse(text);
+
           if (parsedMultiattack.length > 0) {
             multiattackSequence = parsedMultiattack;
             multiattackCount = parsedMultiattack.reduce((sum, item) => sum + item.count, 0);
@@ -324,7 +339,9 @@ export class MonsterParser {
               );
               if (countMatch) {
                 const word = countMatch[1] ?? '2';
-                multiattackCount = isNaN(Number(word)) ? this.wordToNumber(word) : parseInt(word, 10);
+                multiattackCount = isNaN(Number(word))
+                  ? this.wordToNumber(word)
+                  : parseInt(word, 10);
               } else {
                 multiattackCount = 2;
               }
@@ -465,9 +482,10 @@ export class MonsterParser {
     const primaryDamage = attackDetails.damage[0];
     const damageExpression = primaryDamage?.damage ?? '1d6';
     const damageType = primaryDamage?.type ?? 'bludgeoning';
-    const damageOptions = attackDetails.damage.length > 1
-      ? attackDetails.damage.map(d => ({ expression: d.damage, type: d.type }))
-      : undefined;
+    const damageOptions =
+      attackDetails.damage.length > 1
+        ? attackDetails.damage.map(d => ({ expression: d.damage, type: d.type }))
+        : undefined;
 
     return {
       name,
@@ -488,7 +506,7 @@ export class MonsterParser {
     text: string,
     attackDetails?: AttackDetails | null
   ): ParsedAttack | null {
-    // Match "Melee Weapon Attack: +11 to hit" / "Ranged Spell Attack: +6 to hit" 
+    // Match "Melee Weapon Attack: +11 to hit" / "Ranged Spell Attack: +6 to hit"
     const attackTypeMatch = text.match(
       /(melee\s+or\s+ranged|melee|ranged)\s+(?:weapon|spell)\s+attack:\s*([+-]\d+)\s+to\s+hit/i
     );

@@ -212,6 +212,8 @@ export interface ActionCandidate {
   attackType?: 'melee' | 'ranged' | 'spell' | 'ability';
   /** Whether this is an area-of-effect attack. */
   isAreaAttack?: boolean;
+  /** Indicates this candidate executes a monster's full multiattack sequence. */
+  isMultiattack?: boolean;
   /** Number of targets for this attack. */
   targetCount?: number;
   /** Conditions this attack inflicts on target. */
