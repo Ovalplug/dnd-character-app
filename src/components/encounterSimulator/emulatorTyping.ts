@@ -86,7 +86,7 @@ export interface SpellReference {
 
 export interface ParsedAbility {
   name: string;
-  type: 'action' | 'legendary' | 'reaction' | 'lair' | 'mythic';
+  type: 'action' | 'bonus' | 'legendary' | 'reaction' | 'lair' | 'mythic';
   costDescription: string;
   actionCost: number;
   entries: string[];
@@ -204,7 +204,7 @@ export interface ActionCandidate {
     isAtWill?: boolean;
     dailySpellKey?: string;
   };
-  specialActionType?: 'legendary' | 'lair' | 'reaction';
+  specialActionType?: 'bonus' | 'legendary' | 'lair' | 'reaction';
   specialActionCost?: number;
   specialActionText?: string;
   conditionsOnFail?: string[];
@@ -692,6 +692,7 @@ export class SimulatorCombatant {
   public isConscious: boolean = true;
   public actionTaken: boolean = false;
   public bonusActionTaken: boolean = false;
+  public movementUsed: number = 0;
   public reactionUsed: boolean = false;
   public disengage: boolean = false;
 
@@ -867,6 +868,7 @@ export class SimulatorCombatant {
   resetTurnState(): void {
     this.actionTaken = false;
     this.bonusActionTaken = false;
+    this.movementUsed = 0;
     this.reactionUsed = false;
     this.disengage = false;
   }
@@ -912,6 +914,7 @@ export class SimulatorCombatant {
     clone.critCount = this.critCount;
     clone.profile = this.profile;
     clone.actionLog = JSON.parse(JSON.stringify(this.actionLog));
+    clone.movementUsed = this.movementUsed;
     return clone;
   }
 

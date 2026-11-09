@@ -773,4 +773,64 @@ describe('simulator quality review', () => {
     expect(guard.reactionUsed).toBe(true);
     expect(moving.position).toEqual(makePosition(4, 1));
   });
+
+  it('uses movement, one action, and one bonus action during the same turn', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(6, 3),
+        combatants: [
+          {
+            monster: makeMonster('Skirmisher', {
+              speed: { walk: 10 },
+              str: 16,
+              action: [
+                {
+                  name: 'Spear',
+                  entries: [
+                    'Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 5 (1d6+2) piercing damage.',
+                  ],
+                },
+              ] as any,
+              bonus: [
+                {
+                  name: 'Quick Jab',
+                  entries: [
+                    'Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 4 (1d4+2) piercing damage.',
+                  ],
+                },
+              ] as any,
+            }),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Distant Target', {
+              hp: 100,
+              ac: [10],
+              speed: { walk: 0 },
+            }),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(4, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.5
+    );
+    const [skirmisher, target] = (engine as any).state.combatants;
+
+    (engine as any).executeTurn(skirmisher);
+
+    expect(skirmisher.position.distanceTo(target.position)).toBe(1);
+    expect(skirmisher.movementUsed).toBe(2);
+    expect(skirmisher.actionTaken).toBe(true);
+    expect(skirmisher.bonusActionTaken).toBe(true);
+    expect((engine as any).turnEvents.map((event: any) => event.actionTaken.name)).toEqual([
+      'Spear',
+      'Quick Jab',
+    ]);
+  });
 });

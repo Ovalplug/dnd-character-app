@@ -39,6 +39,9 @@ export class MonsterParser {
     if (monster.action) {
       abilities.push(...this.parseEntries(monster.action, 'action'));
     }
+    if (monster.bonus) {
+      abilities.push(...this.parseEntries(monster.bonus, 'bonus'));
+    }
     if (monster.legendary) {
       abilities.push(...this.parseEntries(monster.legendary, 'legendary'));
     }
@@ -60,7 +63,7 @@ export class MonsterParser {
    */
   private parseEntries(
     entries: Entry[],
-    type: 'action' | 'legendary' | 'reaction' | 'lair' | 'mythic'
+    type: 'action' | 'bonus' | 'legendary' | 'reaction' | 'lair' | 'mythic'
   ): ParsedAbility[] {
     const abilities: ParsedAbility[] = [];
 
@@ -85,7 +88,7 @@ export class MonsterParser {
    */
   private parseAbilityEntry(
     entry: any,
-    type: 'action' | 'legendary' | 'reaction' | 'lair' | 'mythic'
+    type: 'action' | 'bonus' | 'legendary' | 'reaction' | 'lair' | 'mythic'
   ): ParsedAbility | null {
     const name = entry.name || '';
     if (!name) return null;

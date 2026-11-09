@@ -734,6 +734,7 @@ export type Monster = {
   spellcasting?: MonsterSpellcasting[];
   trait?: Entries;
   action?: Entries;
+  bonus?: Entries;
   reaction?: Entries;
   legendary?: Entries;
   lairActions?: Entries;

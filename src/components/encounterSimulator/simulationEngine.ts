@@ -234,11 +234,13 @@ export class SimulationEngine {
       return;
     }
     this.executeTurnActions(combatant);
+    this.executeBonusAction(combatant);
     this.resolveEndOfTurnConditions(combatant);
     this.cleanupBrokenConcentration();
   }
 
   private executeTurnActions(combatant: SimulatorCombatant): void {
+    if (combatant.actionTaken) return;
     const enemies = this.state.combatants.filter(
       c => c.team !== combatant.team && this.combatResolver.isAlive(c)
     );
@@ -250,17 +252,11 @@ export class SimulationEngine {
     const selectedCandidate = this.selectBestAction(candidates);
     if (!selectedCandidate) return;
 
-    this.state.turnCount++;
-    combatant.recordAction(selectedCandidate.type);
-    const actorHpBefore = combatant.currentHp;
-    const movementEvents = this.moveForAction(combatant, selectedCandidate);
-    if (selectedCandidate.resourceCost?.ability) {
-      const ability = selectedCandidate.resourceCost.ability;
-      combatant.abilityRecharges[ability] = 1;
-      combatant.abilityUses[ability] = (combatant.abilityUses[ability] ?? 0) + 1;
-    }
-
     if (selectedCandidate.type === 'move') {
+      const actorHpBefore = combatant.currentHp;
+      const movementEvents = this.moveForAction(combatant, selectedCandidate);
+      this.state.turnCount++;
+      combatant.recordAction(selectedCandidate.type);
       this.recordTurnLog(
         combatant,
         selectedCandidate,
@@ -275,6 +271,17 @@ export class SimulationEngine {
       );
       return;
     }
+    this.state.turnCount++;
+    combatant.actionTaken = true;
+    combatant.recordAction(selectedCandidate.type);
+    const actorHpBefore = combatant.currentHp;
+    const movementEvents = this.moveForAction(combatant, selectedCandidate);
+    if (selectedCandidate.resourceCost?.ability) {
+      const ability = selectedCandidate.resourceCost.ability;
+      combatant.abilityRecharges[ability] = 1;
+      combatant.abilityUses[ability] = (combatant.abilityUses[ability] ?? 0) + 1;
+    }
+
     if (!this.combatResolver.isAlive(combatant)) {
       this.recordTurnLog(
         combatant,
@@ -380,6 +387,17 @@ export class SimulationEngine {
     }
   }
 
+  private executeBonusAction(combatant: SimulatorCombatant): void {
+    if (combatant.bonusActionTaken || !this.combatResolver.isAlive(combatant)) return;
+    const candidate = this.buildSpecialActionCandidates(combatant, 'bonus').sort(
+      (a, b) => b.score - a.score
+    )[0];
+    if (!candidate) return;
+
+    combatant.bonusActionTaken = true;
+    this.executeSpecialAction(combatant, candidate);
+  }
+
   private refreshRechargeAbilities(combatant: SimulatorCombatant): void {
     for (const attack of combatant.profile?.attacks ?? []) {
       if (!attack.rechargeRoll || combatant.abilityRecharges[attack.name] !== 1) continue;
@@ -395,6 +413,15 @@ export class SimulationEngine {
     const destination = new Position(action.targetPosition.x, action.targetPosition.y);
     if (combatant.position.equals(destination)) return [];
     const origin = combatant.position;
+    const path = this.movementResolver.findPath(
+      origin,
+      destination,
+      this.state.map,
+      this.state.combatants.filter(other => other !== combatant)
+    );
+    const remainingMovement =
+      combatant.getSpeed() / this.state.map.cellSize - combatant.movementUsed;
+    if (!path.reachable || path.movementCost > remainingMovement) return [];
     const opportunityAttacks = this.combatResolver.checkOpportunityAttacks(
       combatant,
       origin,
@@ -411,6 +438,7 @@ export class SimulationEngine {
       );
     if (!this.combatResolver.isAlive(combatant)) return events;
     combatant.position = destination;
+    combatant.movementUsed += path.movementCost;
     events.push(
       `${combatant.getName()} moves from ${origin.toString()} to ${destination.toString()}`
     );
@@ -462,14 +490,14 @@ export class SimulationEngine {
 
   private buildSpecialActionCandidates(
     combatant: SimulatorCombatant,
-    type: 'legendary' | 'lair'
+    type: 'bonus' | 'legendary' | 'lair'
   ): ActionCandidate[] {
     const abilities = this.parser
       .parseMonsterActions(combatant.monster)
       .filter(ability => ability.type === type);
     const candidates: ActionCandidate[] = [];
     for (const ability of abilities) {
-      if (/^(legendary|lair) actions?$/i.test(ability.name)) continue;
+      if (/^(bonus|legendary|lair) actions?$/i.test(ability.name)) continue;
       const attack = ability.attack;
       const text = ability.entries.join(' ');
       const damage = attack
@@ -578,7 +606,7 @@ export class SimulationEngine {
       };
     }
     result.events.unshift(...movementEvents);
-    this.state.turnCount++;
+    if (action.specialActionType !== 'bonus') this.state.turnCount++;
     combatant.recordAction('action_other');
     combatant.abilityUses[action.name] = (combatant.abilityUses[action.name] ?? 0) + 1;
     this.recordTurnLog(combatant, action, result, actorHpBefore);
@@ -1327,7 +1355,7 @@ export class SimulationEngine {
       return combatant.position.clone();
     }
 
-    const movement = combatant.getSpeed() / cellSize;
+    const movement = combatant.getSpeed() / cellSize - combatant.movementUsed;
     const reachable = this.movementResolver.getReachablePositions(
       combatant.position,
       map,
@@ -1350,7 +1378,7 @@ export class SimulationEngine {
     enemies: SimulatorCombatant[]
   ): ActionCandidate | null {
     if (combatant.getSpeed() <= 0) return null;
-    const movement = combatant.getSpeed() / this.state.map.cellSize;
+    const movement = combatant.getSpeed() / this.state.map.cellSize - combatant.movementUsed;
     const reachable = this.movementResolver.getReachablePositions(
       combatant.position,
       this.state.map,

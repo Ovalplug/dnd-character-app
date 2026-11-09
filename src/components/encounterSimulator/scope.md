@@ -58,7 +58,7 @@ The encounter simulator is a tactical combat resolution engine that evaluates D&
   - Saving throws (full randomness)
   - All status effects (prone, grappled, stunned, paralyzed, unconscious, concentrating, etc.)
   - Advantage/disadvantage on relevant rolls (flanking grants advantage on melee attacks; high ground grants advantage on ranged attacks; hidden combatant gains advantage on attack roll, breaks on attacking)
-  - Action economy includes one action and reaction refresh at the start of each creature's turn; movement-triggered opportunity attacks consume the reaction
+  - Action economy allows movement up to the creature's speed, one action, and one parsed bonus action per turn; reaction refreshes at the start of each creature's turn, and movement-triggered opportunity attacks consume the reaction
   - Opportunity attacks (triggered when opponent leaves reach without Disengage or move-away action)
   - Parsed legendary attacks/condition effects execute after another creature's turn and spend their declared legendary-action cost; parsed lair attacks/condition effects execute at initiative 20 once each round
   - Parsed reactive attacks trigger when their owner is hit; opportunity attacks trigger when a creature leaves melee reach
