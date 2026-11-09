@@ -278,4 +278,176 @@ describe('simulator quality review', () => {
     ]);
     expect(results[0]?.conditionApplied).toBe('restrained, blinded');
   });
+
+  it('moves into attack range before using its action', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(8, 3),
+        combatants: [
+          {
+            monster: makeMonster('Runner', {
+              speed: { walk: 10 },
+              action: [
+                {
+                  name: 'Bite',
+                  entries: ['Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 4 piercing damage.'],
+                  attackDetails: {
+                    type: 'melee',
+                    range: 5,
+                    toHit: 5,
+                    targets: 1,
+                    damage: [{ type: 'piercing', damage: '1d4+2' }],
+                  },
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(0, 1),
+          },
+          {
+            monster: makeMonster('Target', { ac: 10 } as any),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(3, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => 0.5
+    );
+
+    const combatants = (engine as any).state.combatants;
+    (engine as any).executeTurn(combatants[0]);
+
+    expect(combatants[0].position.distanceTo(makePosition(3, 1))).toBe(1);
+    expect((engine as any).turnEvents[0].actionTaken.name).toBe('Bite');
+    expect((engine as any).turnEvents[0].outcome.events[0]).toContain('moves from');
+    expect((engine as any).turnEvents[0].outcome.damageDealt).toBeGreaterThan(0);
+  });
+
+  it('targets an enemy in range when creating spell candidates', () => {
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Caster', {
+              spellcasting: [
+                {
+                  name: 'Spellcasting',
+                  spells: {
+                    0: { spells: ['Spark'] },
+                    1: { slots: 1, spells: ['Fire Bolt'] },
+                  },
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'DamageDealer',
+            position: makePosition(0, 1),
+          },
+          {
+            monster: makeMonster('Enemy'),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+        spellMap: {
+          'fire bolt': {
+            name: 'Fire Bolt',
+            level: 1,
+            damageInflict: ['fire'],
+            entries: ['{@damage 1d10} fire damage'],
+            range: { distance: { type: 'feet', amount: 120 } },
+          },
+          spark: {
+            name: 'Spark',
+            level: 0,
+            damageInflict: ['lightning'],
+            entries: ['{@damage 1d6} lightning damage'],
+            range: { distance: { type: 'feet', amount: 60 } },
+          },
+        },
+      } as any,
+      () => 0.5
+    );
+
+    const combatants = (engine as any).state.combatants;
+    const candidates = (engine as any).buildActionCandidates(combatants[0], [combatants[1]]);
+    const spell = candidates.find((candidate: any) => candidate.name === 'Cast Fire Bolt');
+
+    expect(spell?.targetIndex).toBe(1);
+    expect(spell?.name).toBe('Cast Fire Bolt');
+    expect(spell?.resourceCost).toEqual({ spellSlot: 1 });
+    expect(
+      candidates.find((candidate: any) => candidate.name === 'Cast Spark')?.resourceCost
+    ).toEqual({ isAtWill: true });
+
+    (engine as any).executeTurn(combatants[0]);
+    expect(combatants[0].currentHp).toBe(30);
+    expect(combatants[1].currentHp).toBeLessThan(30);
+  });
+
+  it('tracks recharge-based special attacks between turns', () => {
+    let randomValue = 0.5;
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 3),
+        combatants: [
+          {
+            monster: makeMonster('Dragon', {
+              action: [
+                {
+                  name: 'Flame Burst',
+                  entries: [
+                    'Recharge 5-6. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 8 fire damage.',
+                  ],
+                  attackDetails: {
+                    type: 'ability',
+                    range: 5,
+                    toHit: 5,
+                    targets: 1,
+                    damage: [{ type: 'fire', damage: '2d6' }],
+                  },
+                },
+              ],
+            } as any),
+            team: 'allies',
+            role: 'Boss',
+            position: makePosition(1, 1),
+          },
+          {
+            monster: makeMonster('Target', { ac: 10 } as any),
+            team: 'enemies',
+            role: 'Tank',
+            position: makePosition(2, 1),
+          },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 10,
+      },
+      () => randomValue
+    );
+
+    const combatants = (engine as any).state.combatants;
+    const dragon = combatants[0];
+    expect(dragon.profile.attacks[0].rechargeRoll).toBe('5-6');
+
+    (engine as any).executeTurn(dragon);
+    expect(dragon.abilityRecharges['Flame Burst']).toBe(1);
+
+    (engine as any).executeTurn(dragon);
+    expect((engine as any).turnEvents).toHaveLength(1);
+
+    randomValue = 0.99;
+    (engine as any).executeTurn(dragon);
+    expect((engine as any).turnEvents).toHaveLength(2);
+    expect(dragon.abilityRecharges['Flame Burst']).toBe(1);
+    expect(dragon.abilityUses['Flame Burst']).toBe(2);
+  });
 });

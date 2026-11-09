@@ -128,6 +128,8 @@ export interface ParsedAttack {
   attackDetails?: AttackDetails;
   /** All damage options (e.g. greatsword: longsword & shortsword variants). */
   damageOptions?: Array<{ expression: string; type: string }>;
+  /** Recharge threshold for abilities such as "Recharge 5-6". */
+  rechargeRoll?: string;
 }
 
 export interface ParsedAttackWithDetails extends ParsedAttack {
@@ -269,6 +271,12 @@ export interface SimSpell {
   level: number;
   damageInflict?: string[];
   entries: (string | object)[];
+  range?: {
+    distance?: {
+      type?: string;
+      amount?: number;
+    };
+  };
   /** Save DC extracted from entries (e.g., "DC 15"). Null if spell deals direct damage. */
   saveDC?: number;
   /** Primary save ability extracted from entries (e.g., "dex"). Null if no save. */
@@ -649,6 +657,7 @@ export class SimulatorCombatant {
   public spellSlots: Record<number, { max: number; used: number }> = {};
   public dailySpellUses: Record<string, { max: number; used: number }> = {};
   public abilityRecharges: Record<string, number> = {};
+  public abilityUses: Record<string, number> = {};
   public weaponCharges: Record<string, number> = {};
 
   public totalDamageDealt: number = 0;
@@ -847,6 +856,7 @@ export class SimulatorCombatant {
     clone.spellSlots = JSON.parse(JSON.stringify(this.spellSlots));
     clone.dailySpellUses = JSON.parse(JSON.stringify(this.dailySpellUses));
     clone.abilityRecharges = { ...this.abilityRecharges };
+    clone.abilityUses = { ...this.abilityUses };
     clone.weaponCharges = { ...this.weaponCharges };
     clone.conditions = this.conditions.map(c => c.clone());
     if (this.concentratingOn) {

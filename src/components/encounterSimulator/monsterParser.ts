@@ -158,7 +158,7 @@ export class MonsterParser {
    * Extract recharge pattern (e.g., "Recharge 5–6").
    */
   private extractRecharge(text: string): string | undefined {
-    const rechargeMatch = text.match(/Recharge (\d+(?:–\d+)?)/i);
+    const rechargeMatch = text.match(/Recharge (\d+(?:[–-]\d+)?)/i);
     return rechargeMatch ? rechargeMatch[1] : undefined;
   }
 
@@ -350,11 +350,12 @@ export class MonsterParser {
           continue;
         }
 
-        const attack = this.parseAttackFromText(name, text, ad);
+        const rechargeRoll = this.extractRecharge(name + ' ' + text);
+        const attack = this.parseAttackFromText(name, text, ad, rechargeRoll);
         if (attack) {
           attacks.push(attack);
         } else if (ad) {
-          const fallbackAttack = this.buildAttackFromDetails(name, ad);
+          const fallbackAttack = this.buildAttackFromDetails(name, ad, rechargeRoll);
           if (fallbackAttack) {
             attacks.push(fallbackAttack);
           }
@@ -476,7 +477,11 @@ export class MonsterParser {
     return entries;
   }
 
-  private buildAttackFromDetails(name: string, attackDetails: AttackDetails): ParsedAttack | null {
+  private buildAttackFromDetails(
+    name: string,
+    attackDetails: AttackDetails,
+    rechargeRoll?: string
+  ): ParsedAttack | null {
     if (!attackDetails) return null;
 
     const primaryDamage = attackDetails.damage[0];
@@ -498,13 +503,15 @@ export class MonsterParser {
       range: attackDetails.range ? `${attackDetails.range} ft` : undefined,
       attackDetails,
       damageOptions,
+      rechargeRoll,
     };
   }
 
   private parseAttackFromText(
     name: string,
     text: string,
-    attackDetails?: AttackDetails | null
+    attackDetails?: AttackDetails | null,
+    rechargeRoll?: string
   ): ParsedAttack | null {
     // Match "Melee Weapon Attack: +11 to hit" / "Ranged Spell Attack: +6 to hit"
     const attackTypeMatch = text.match(
@@ -512,7 +519,7 @@ export class MonsterParser {
     );
     if (!attackTypeMatch) {
       if (attackDetails) {
-        return this.buildAttackFromDetails(name, attackDetails);
+        return this.buildAttackFromDetails(name, attackDetails, rechargeRoll);
       }
       return null;
     }
@@ -583,6 +590,7 @@ export class MonsterParser {
       range,
       attackDetails: attackDetails || undefined,
       damageOptions,
+      rechargeRoll,
     };
   }
 

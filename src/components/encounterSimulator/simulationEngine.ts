@@ -159,7 +159,7 @@ export class SimulationEngine {
           dailySpellsUsed: Object.fromEntries(
             Object.entries(c.dailySpellUses).map(([k, v]) => [k, v.used])
           ) as Record<string, number>,
-          abilityUses: c.abilityRecharges,
+          abilityUses: c.abilityUses,
         },
       }));
 
@@ -194,6 +194,7 @@ export class SimulationEngine {
   }
 
   private executeTurn(combatant: SimulatorCombatant): void {
+    this.refreshRechargeAbilities(combatant);
     const enemies = this.state.combatants.filter(
       c => c.team !== combatant.team && this.combatResolver.isAlive(c)
     );
@@ -208,12 +209,34 @@ export class SimulationEngine {
     this.state.turnCount++;
     combatant.recordAction(selectedCandidate.type);
     const actorHpBefore = combatant.currentHp;
+    const movementEvent = this.moveForAction(combatant, selectedCandidate);
+    if (selectedCandidate.resourceCost?.ability) {
+      const ability = selectedCandidate.resourceCost.ability;
+      combatant.abilityRecharges[ability] = 1;
+      combatant.abilityUses[ability] = (combatant.abilityUses[ability] ?? 0) + 1;
+    }
+
+    if (selectedCandidate.type === 'move') {
+      this.recordTurnLog(
+        combatant,
+        selectedCandidate,
+        {
+          events: movementEvent ? [movementEvent] : [`${combatant.getName()} holds position`],
+          combatantUpdates: [],
+          actionExecuted: !!movementEvent,
+          damageDealt: 0,
+        },
+        actorHpBefore
+      );
+      return;
+    }
 
     if (selectedCandidate.type === 'cast_spell') {
       const liveEnemies = this.state.combatants.filter(
         c => c.team !== combatant.team && this.combatResolver.isAlive(c)
       );
       const turnResult = this.executeCastSpell(combatant, selectedCandidate, liveEnemies);
+      if (movementEvent) turnResult.events.unshift(movementEvent);
       this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
     } else {
       const profile = combatant.profile;
@@ -231,6 +254,7 @@ export class SimulationEngine {
 
       if (selectedCandidate.type === 'attack' && isSaveAttack && !isMultiattack) {
         const turnResult = this.executeSaveAttack(combatant, selectedCandidate, liveEnemies);
+        if (movementEvent) turnResult.events.unshift(movementEvent);
         this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
         return;
       }
@@ -270,6 +294,7 @@ export class SimulationEngine {
         }
 
         const combinedResult = this.combineAttackResults(attackResults);
+        if (movementEvent) combinedResult.events.unshift(movementEvent);
         if (attackResults.length === 0) {
           combinedResult.events.push(
             `${combatant.getName()} has no parsed attacks for Multiattack`
@@ -290,9 +315,29 @@ export class SimulationEngine {
         );
       } else {
         const turnResult = this.executeAttack(combatant, selectedCandidate);
+        if (movementEvent) turnResult.events.unshift(movementEvent);
         this.recordTurnLog(combatant, selectedCandidate, turnResult, actorHpBefore);
       }
     }
+  }
+
+  private refreshRechargeAbilities(combatant: SimulatorCombatant): void {
+    for (const attack of combatant.profile?.attacks ?? []) {
+      if (!attack.rechargeRoll || combatant.abilityRecharges[attack.name] !== 1) continue;
+      const threshold = Number(attack.rechargeRoll.split(/[–-]/)[0]);
+      if (this.diceRoller.rollSingleDie('d6') >= threshold) {
+        combatant.abilityRecharges[attack.name] = 0;
+      }
+    }
+  }
+
+  private moveForAction(combatant: SimulatorCombatant, action: ActionCandidate): string | null {
+    if (!action.targetPosition) return null;
+    const destination = new Position(action.targetPosition.x, action.targetPosition.y);
+    if (combatant.position.equals(destination)) return null;
+    const origin = combatant.position;
+    combatant.position = destination;
+    return `${combatant.getName()} moves from ${origin.toString()} to ${destination.toString()}`;
   }
 
   /**
@@ -363,15 +408,28 @@ export class SimulationEngine {
     }
 
     const sequence = this.getMultiattackAttacks(combatant);
+    if (sequence.length === 0) return null;
+    if (
+      sequence.some(
+        ({ attack }) => attack.rechargeRoll && combatant.abilityRecharges[attack.name] === 1
+      )
+    ) {
+      return null;
+    }
 
+    const minimumRange = Math.min(...sequence.map(({ attack }) => this.getAttackRangeFeet(attack)));
     let expectedDamage = 0;
     let attackType: 'melee' | 'ranged' | 'spell' | 'ability' | undefined;
-    let targetCount = 0;
+    const targetCount = sequence.reduce((total, item) => total + item.count, 0);
+    let bestTarget: SimulatorCombatant | null = null;
+    let bestPosition: Position | null = null;
 
-    for (const { attack, count } of sequence) {
-      let bestEnemyDamage = 0;
+    for (const enemy of enemies) {
+      const position = this.findPositionWithinRange(combatant, enemy, minimumRange);
+      if (!position) continue;
 
-      for (const enemy of enemies) {
+      let targetDamage = 0;
+      for (const { attack, count } of sequence) {
         const targetAC = enemy.getAc();
         const hitChance = Math.max(
           0.05,
@@ -384,26 +442,28 @@ export class SimulationEngine {
           : avgDmg;
         const areaMultiplier = ad && (ad.targets === -1 || ad.targets === 'all') ? 2 : 1;
         const candidateDamage = hitChance * (ad?.save ? saveBasedDamage : avgDmg) * areaMultiplier;
-        if (candidateDamage > bestEnemyDamage) {
-          bestEnemyDamage = candidateDamage;
-        }
+        targetDamage += candidateDamage * count;
+        if (!attackType && attack.attackDetails?.type) attackType = attack.attackDetails.type;
       }
 
-      expectedDamage += bestEnemyDamage * count;
-      targetCount += count;
-      if (!attackType && attack.attackDetails?.type) {
-        attackType = attack.attackDetails.type;
+      if (targetDamage > expectedDamage) {
+        expectedDamage = targetDamage;
+        bestTarget = enemy;
+        bestPosition = position;
       }
     }
+    if (!bestTarget || !bestPosition) return null;
 
-    const targetIndex = enemies[0] ? this.state.combatants.indexOf(enemies[0]) : undefined;
     const multiattackBonus = sequence.length > 1 ? 12 : 6;
     const freeActionBonus = Math.max(0, combatant.profile.multiattackCount - 1) * 4;
 
     return {
       type: 'attack',
       name: 'Multiattack',
-      targetIndex,
+      targetIndex: this.state.combatants.indexOf(bestTarget),
+      targetPosition: bestPosition.equals(combatant.position)
+        ? undefined
+        : { x: bestPosition.x, y: bestPosition.y },
       expectedDamage,
       damageExpression: 'multiattack',
       damageType: 'varies',
@@ -469,6 +529,7 @@ export class SimulationEngine {
       saveAbility: attack.attackDetails?.save?.ability as ActionCandidate['saveAbility'],
       inflictsConditions: attack.attackDetails?.inflictsConditions,
       damageOptions: attack.damageOptions,
+      resourceCost: attack.rechargeRoll ? { ability: attack.name } : undefined,
       isAreaAttack: attack.attackDetails?.targets === -1 || attack.attackDetails?.targets === 'all',
       targetCount:
         typeof attack.attackDetails?.targets === 'number'
@@ -510,8 +571,16 @@ export class SimulationEngine {
 
       for (const attack of combatant.profile.attacks) {
         if (multiattackAttackNames.has(this.normalizeAttackName(attack.name))) continue;
+        if (attack.rechargeRoll && combatant.abilityRecharges[attack.name] === 1) continue;
 
         for (const enemy of enemies) {
+          const targetPosition = this.findPositionWithinRange(
+            combatant,
+            enemy,
+            this.getAttackRangeFeet(attack)
+          );
+          if (!targetPosition) continue;
+
           const targetAC = enemy.getAc();
           const hitChance = Math.max(
             0.05,
@@ -549,7 +618,11 @@ export class SimulationEngine {
             damageTypes,
             attackBonus: attack.attackBonus,
             score: expectedDmg + conditionBonus,
+            targetPosition: targetPosition.equals(combatant.position)
+              ? undefined
+              : { x: targetPosition.x, y: targetPosition.y },
             attackType: ad ? ad.type : undefined,
+            resourceCost: attack.rechargeRoll ? { ability: attack.name } : undefined,
             isAreaAttack: ad && (ad.targets === -1 || ad.targets === 'all'),
             targetCount: ad
               ? ad.targets === -1 || ad.targets === 'all'
@@ -584,6 +657,8 @@ export class SimulationEngine {
         );
         const avgDmg = this.diceRoller.averageDamage('1d6');
         const expectedDmg = hitChance * avgDmg;
+        const targetPosition = this.findPositionWithinRange(combatant, enemy, 5);
+        if (!targetPosition) continue;
         candidates.push({
           type: 'attack',
           name: `Strike`,
@@ -593,6 +668,9 @@ export class SimulationEngine {
           damageType: 'bludgeoning',
           attackBonus,
           score: expectedDmg,
+          targetPosition: targetPosition.equals(combatant.position)
+            ? undefined
+            : { x: targetPosition.x, y: targetPosition.y },
           attackType: 'melee',
           targetCount: 1,
         });
@@ -608,46 +686,27 @@ export class SimulationEngine {
       for (const spellcasting of spellcastingList) {
         // Format 1: Standard spellcasting (slots by level)
         if (spellcasting?.spells && typeof spellcasting.spells === 'object') {
-          for (let level = 1; level <= 9; level++) {
+          for (let level = 0; level <= 9; level++) {
             const key = level as keyof typeof spellcasting.spells;
             const spellsAtLevel = spellcasting.spells[key]?.spells;
 
             if (Array.isArray(spellsAtLevel) && spellsAtLevel.length > 0) {
               const availableSlots =
-                (combatant.spellSlots[level]?.max ?? 0) - (combatant.spellSlots[level]?.used ?? 0);
+                level === 0
+                  ? 1
+                  : (combatant.spellSlots[level]?.max ?? 0) -
+                    (combatant.spellSlots[level]?.used ?? 0);
 
               if (availableSlots > 0) {
                 for (const spell of spellsAtLevel) {
-                  const dmg = this.spellDamageCandidate(spell);
-                  if (!dmg) continue;
-                  const avgDmg = this.diceRoller.averageDamage(dmg.expression);
-                  const spellData = this.lookupSpellData(spell);
-
-                  // If spell has a save DC, score higher (more reliable damage)
-                  let score = avgDmg + level;
-                  if (spellData?.saveDC) {
-                    // Estimate save success rate (rough average ~50%)
-                    const saveChance = 0.5;
-                    const halfDmgAvg = avgDmg * saveChance + avgDmg * 0.5 * (1 - saveChance);
-                    score = halfDmgAvg + level + 1;
-                  }
-
-                  candidates.push({
-                    type: 'cast_spell',
-                    name: `Cast ${spell}`,
-                    targetIndex: 0,
-                    expectedDamage: spellData?.saveDC ? avgDmg * 0.75 : avgDmg,
-                    damageExpression: dmg.expression,
-                    damageType: dmg.type,
-                    resourceCost: { spellSlot: level },
-                    score,
-                    hasSave: !!spellData?.saveDC,
-                    saveDC: spellData?.saveDC,
-                    saveAbility: spellData?.saveAbility,
-                    attackType: 'spell',
-                    isAreaAttack: undefined,
-                    targetCount: undefined,
-                  });
+                  this.addSpellCandidates(
+                    candidates,
+                    combatant,
+                    enemies,
+                    spell,
+                    level === 0 ? { isAtWill: true } : { spellSlot: level },
+                    level
+                  );
                 }
               }
             }
@@ -657,34 +716,7 @@ export class SimulationEngine {
         // Format 2: At-will innate spells
         if (spellcasting?.will && Array.isArray(spellcasting.will)) {
           for (const spell of spellcasting.will) {
-            const dmg = this.spellDamageCandidate(spell);
-            if (!dmg) continue;
-            const avgDmg = this.diceRoller.averageDamage(dmg.expression);
-            const spellData = this.lookupSpellData(spell);
-
-            let score = avgDmg;
-            if (spellData?.saveDC) {
-              const saveChance = 0.5;
-              const halfDmgAvg = avgDmg * saveChance + avgDmg * 0.5 * (1 - saveChance);
-              score = halfDmgAvg + 1;
-            }
-
-            candidates.push({
-              type: 'cast_spell',
-              name: `Cast ${spell}`,
-              targetIndex: 0,
-              expectedDamage: spellData?.saveDC ? avgDmg * 0.75 : avgDmg,
-              damageExpression: dmg.expression,
-              damageType: dmg.type,
-              resourceCost: { isAtWill: true },
-              score,
-              hasSave: !!spellData?.saveDC,
-              saveDC: spellData?.saveDC,
-              saveAbility: spellData?.saveAbility,
-              attackType: 'spell',
-              isAreaAttack: undefined,
-              targetCount: undefined,
-            });
+            this.addSpellCandidates(candidates, combatant, enemies, spell, { isAtWill: true }, 0);
           }
         }
 
@@ -695,41 +727,142 @@ export class SimulationEngine {
             if (!Array.isArray(dailySpells)) continue;
             for (const spell of dailySpells) {
               if (!combatant.hasDailyUse(spell)) continue;
-              const dmg = this.spellDamageCandidate(spell);
-              if (!dmg) continue;
-              const avgDmg = this.diceRoller.averageDamage(dmg.expression);
-              const spellData = this.lookupSpellData(spell);
-
-              let score = avgDmg;
-              if (spellData?.saveDC) {
-                const saveChance = 0.5;
-                const halfDmgAvg = avgDmg * saveChance + avgDmg * 0.5 * (1 - saveChance);
-                score = halfDmgAvg + 1;
-              }
-
-              candidates.push({
-                type: 'cast_spell',
-                name: `Cast ${spell}`,
-                targetIndex: 0,
-                expectedDamage: spellData?.saveDC ? avgDmg * 0.75 : avgDmg,
-                damageExpression: dmg.expression,
-                damageType: dmg.type,
-                resourceCost: { dailySpellKey: spell },
-                score,
-                hasSave: !!spellData?.saveDC,
-                saveDC: spellData?.saveDC,
-                saveAbility: spellData?.saveAbility,
-                attackType: 'spell',
-                isAreaAttack: undefined,
-                targetCount: undefined,
-              });
+              this.addSpellCandidates(
+                candidates,
+                combatant,
+                enemies,
+                spell,
+                { dailySpellKey: spell },
+                0
+              );
             }
           }
         }
       }
     }
 
+    if (candidates.length === 0) {
+      const moveCandidate = this.buildMovementCandidate(combatant, enemies);
+      if (moveCandidate) candidates.push(moveCandidate);
+    }
+
     return candidates;
+  }
+
+  private addSpellCandidates(
+    candidates: ActionCandidate[],
+    caster: SimulatorCombatant,
+    enemies: SimulatorCombatant[],
+    spellName: string,
+    resourceCost: NonNullable<ActionCandidate['resourceCost']>,
+    spellLevel: number
+  ): void {
+    const damage = this.spellDamageCandidate(spellName);
+    if (!damage) return;
+
+    const spell = this.lookupSpell(spellName);
+    const spellData = this.lookupSpellData(spellName);
+    const averageDamage = this.diceRoller.averageDamage(damage.expression);
+    const score = spellData?.saveDC
+      ? averageDamage * 0.75 + spellLevel + 1
+      : averageDamage + spellLevel;
+    const rangeFeet =
+      spell?.range?.distance?.type === 'feet' ? spell.range.distance.amount : undefined;
+
+    for (const enemy of enemies) {
+      const targetPosition =
+        rangeFeet === undefined
+          ? caster.position
+          : this.findPositionWithinRange(caster, enemy, rangeFeet);
+      if (!targetPosition) continue;
+
+      candidates.push({
+        type: 'cast_spell',
+        name: `Cast ${spellName}`,
+        targetIndex: this.state.combatants.indexOf(enemy),
+        targetPosition: targetPosition.equals(caster.position)
+          ? undefined
+          : { x: targetPosition.x, y: targetPosition.y },
+        expectedDamage: spellData?.saveDC ? averageDamage * 0.75 : averageDamage,
+        damageExpression: damage.expression,
+        damageType: damage.type,
+        resourceCost,
+        score,
+        hasSave: !!spellData?.saveDC,
+        saveDC: spellData?.saveDC,
+        saveAbility: spellData?.saveAbility,
+        attackType: 'spell',
+      });
+    }
+  }
+
+  private getAttackRangeFeet(attack: ParsedAttack): number {
+    if (attack.isRanged) {
+      const range = attack.range?.match(/(\d+)(?:\/(\d+))?/);
+      const parsed = Number(range?.[2] ?? range?.[1] ?? attack.attackDetails?.range);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : Number.POSITIVE_INFINITY;
+    }
+    return attack.reach || attack.attackDetails?.range || 5;
+  }
+
+  private findPositionWithinRange(
+    combatant: SimulatorCombatant,
+    target: SimulatorCombatant,
+    rangeFeet: number
+  ): Position | null {
+    const map = this.state.map;
+    const cellSize = map.cellSize || 5;
+    const maxCells = rangeFeet / cellSize;
+    if (combatant.position.distanceTo(target.position) <= maxCells) {
+      return combatant.position.clone();
+    }
+
+    const movement = combatant.getSpeed() / cellSize;
+    const reachable = this.movementResolver.getReachablePositions(
+      combatant.position,
+      map,
+      movement,
+      this.state.combatants.filter(other => other !== combatant)
+    );
+    return (
+      reachable
+        .filter(position => position.distanceTo(target.position) <= maxCells)
+        .sort(
+          (a, b) =>
+            a.distanceTo(target.position) - b.distanceTo(target.position) ||
+            a.distanceTo(combatant.position) - b.distanceTo(combatant.position)
+        )[0] ?? null
+    );
+  }
+
+  private buildMovementCandidate(
+    combatant: SimulatorCombatant,
+    enemies: SimulatorCombatant[]
+  ): ActionCandidate | null {
+    if (combatant.getSpeed() <= 0) return null;
+    const movement = combatant.getSpeed() / this.state.map.cellSize;
+    const reachable = this.movementResolver.getReachablePositions(
+      combatant.position,
+      this.state.map,
+      movement,
+      this.state.combatants.filter(other => other !== combatant)
+    );
+    let best: { enemy: SimulatorCombatant; position: Position; distance: number } | null = null;
+    for (const enemy of enemies) {
+      for (const position of reachable) {
+        const distance = position.distanceTo(enemy.position);
+        if (distance >= combatant.position.distanceTo(enemy.position)) continue;
+        if (!best || distance < best.distance) best = { enemy, position, distance };
+      }
+    }
+    if (!best) return null;
+    return {
+      type: 'move',
+      name: 'Move into position',
+      targetIndex: this.state.combatants.indexOf(best.enemy),
+      targetPosition: { x: best.position.x, y: best.position.y },
+      score: Math.max(1, combatant.position.distanceTo(best.enemy.position) - best.distance),
+    };
   }
 
   /**
@@ -797,7 +930,7 @@ export class SimulationEngine {
       return { expression: (plainMatch[1] ?? '1d6').replace(/\s+/g, ''), type: damageType };
     }
 
-    return { expression: `${spell.level}d6`, type: damageType };
+    return { expression: `${Math.max(1, spell.level)}d6`, type: damageType };
   }
 
   private selectBestAction(candidates: ActionCandidate[]): ActionCandidate | null {
@@ -1043,12 +1176,19 @@ export class SimulationEngine {
             (combatant.profile?.proficiencyBonus ?? 2)
         );
       const saveAbility = action.saveAbility ?? 'dex';
+      const areaAttack = combatant.profile?.attacks.find(attack => attack.name === action.name);
+      const areaRange = areaAttack ? this.getAttackRangeFeet(areaAttack) : Number.POSITIVE_INFINITY;
 
       // NEW: Prefer attackDetails for target determination
       const validTargets = action.isAreaAttack
-        ? enemies
+        ? enemies.filter(
+            target =>
+              combatant.position.distanceTo(target.position) * this.state.map.cellSize <= areaRange
+          )
         : action.targetIndex !== undefined
-        ? [this.state.combatants[action.targetIndex] as SimulatorCombatant]
+        ? [this.state.combatants[action.targetIndex] as SimulatorCombatant].filter(
+            target => target && enemies.includes(target)
+          )
         : enemies;
 
       if (validTargets.length === 0) {
@@ -1105,15 +1245,16 @@ export class SimulationEngine {
     }
 
     // No save — direct damage to single target
-    const target = enemies[0];
-    if (!target) {
+    const target =
+      action.targetIndex !== undefined ? this.state.combatants[action.targetIndex] : enemies[0];
+    if (!target || !enemies.includes(target)) {
       return { events: [`No valid target for spell`], combatantUpdates: [], actionExecuted: false };
     }
 
     let damage = 0;
     let spellBreakdown: DamageRoll | undefined;
     if (damageExpr) {
-      const shouldCrit = Math.random() < 0.05;
+      const shouldCrit = this.diceRoller.rng() < 0.05;
       const rollResult = this.diceRoller.parseDamageExpressionDetailed(damageExpr, shouldCrit);
       damage = rollResult.total;
       spellBreakdown = {

@@ -137,45 +137,35 @@ export class MovementResolver {
     movementSpeed: number,
     combatants: SimulatorCombatant[] = []
   ): Position[] {
-    const reachable: Position[] = [];
-    const visited = new Set<string>();
-
-    const queue: { pos: Position; costRemaining: number }[] = [
-      { pos: from, costRemaining: movementSpeed },
-    ];
-    visited.add(`${from.x},${from.y}`);
+    const reachable = new Map<string, Position>();
+    const bestCosts = new Map<string, number>();
+    const queue: { pos: Position; costSpent: number }[] = [{ pos: from, costSpent: 0 }];
+    bestCosts.set(`${from.x},${from.y}`, 0);
 
     while (queue.length > 0) {
       const current = queue.shift();
       if (!current) break;
+      const currentKey = `${current.pos.x},${current.pos.y}`;
+      if (current.costSpent !== bestCosts.get(currentKey)) continue;
 
       // Check all adjacent positions
       const neighbors = this.getAdjacentPositions(current.pos);
       for (const neighbor of neighbors) {
         const key = `${neighbor.x},${neighbor.y}`;
-        if (visited.has(key)) continue;
-        visited.add(key);
-
         // Check if passable
         if (!this.canMoveTo(neighbor, map, combatants)) continue;
 
         // Get movement cost for this cell
         const cell = map.getCell(neighbor);
-        const moveCost = cell ? cell.getMovementCost() : 1;
-
-        if (current.costRemaining >= moveCost) {
-          reachable.push(neighbor);
-          if (current.costRemaining - moveCost > 0) {
-            queue.push({
-              pos: neighbor,
-              costRemaining: current.costRemaining - moveCost,
-            });
-          }
-        }
+        const costSpent = current.costSpent + (cell ? cell.getMovementCost() : 1);
+        if (costSpent > movementSpeed || costSpent >= (bestCosts.get(key) ?? Infinity)) continue;
+        bestCosts.set(key, costSpent);
+        reachable.set(key, neighbor);
+        queue.push({ pos: neighbor, costSpent });
       }
     }
 
-    return reachable;
+    return Array.from(reachable.values());
   }
 
   /**
