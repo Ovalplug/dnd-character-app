@@ -979,6 +979,38 @@ export type CustomItem = Item & {
   updatedAt: number;
 };
 
+export type GeneratedNpc = {
+  ancestry: string;
+  pronouns: string;
+  role: string;
+  alignment: string;
+  personality: string;
+  ideal: string;
+  bond: string;
+  flaw: string;
+  appearance: string;
+  secret: string;
+};
+
+type SavedCreationBase = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type SavedMonster = SavedCreationBase & {
+  type: 'monster';
+  data: Monster;
+};
+
+export type SavedNpc = SavedCreationBase & {
+  type: 'npc';
+  data: GeneratedNpc;
+};
+
+export type SavedCreation = SavedMonster | SavedNpc;
+
 // ============================================================================
 // ENCOUNTER SIMULATOR TYPES (Re-exported from emulatorTyping.ts)
 // ============================================================================

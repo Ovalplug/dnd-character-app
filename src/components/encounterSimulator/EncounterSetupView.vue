@@ -27,6 +27,9 @@
 
       <!-- Step 2: Teams -->
       <div v-show="activeTab === 'teams'" class="encounter-setup__panel">
+        <p v-if="savedMonstersError" class="encounter-setup__load-error" role="alert">
+          {{ savedMonstersError }}
+        </p>
         <CombatantSelector :monsters="availableMonsters" @teams-selected="onTeamsSelected" />
       </div>
 
@@ -157,10 +160,11 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, watch } from 'vue';
+  import { ref, computed, watch, onMounted } from 'vue';
   import { useSimulationStore } from '../../stores/simulationStore';
   import { useDataStore } from '../../stores/dataStore';
   import { useCharacterStore } from '../../stores/characterStore';
+  import { useCreatedContentStore } from '../../stores/createdContentStore';
   import SimpleMapEditor from './SimpleMapEditor.vue';
   import CombatantSelector from './CombatantSelector.vue';
   import EncounterResults from './EncounterResults.vue';
@@ -229,6 +233,17 @@
   const simulationStore = useSimulationStore();
   const dataStore = useDataStore();
   const characterStore = useCharacterStore();
+  const createdContentStore = useCreatedContentStore();
+  const savedMonstersError = ref('');
+
+  onMounted(async () => {
+    try {
+      await createdContentStore.load();
+    } catch (error) {
+      console.error('Failed to load saved monsters for simulator', error);
+      savedMonstersError.value = 'Saved homebrew monsters could not be loaded.';
+    }
+  });
 
   /**
    * Auto-navigate to results tab when simulation completes
@@ -256,7 +271,10 @@
     const monsters = dataStore.monsters || [];
     const characters = characterStore.characters || [];
     const convertedCharacters = characters.map(char => playerCharacterToMonster(char));
-    return [...monsters, ...convertedCharacters];
+    const savedMonsters = createdContentStore.creations
+      .filter(creation => creation.type === 'monster')
+      .map(creation => creation.data);
+    return [...monsters, ...savedMonsters, ...convertedCharacters];
   });
   const alliesCount = computed(() => alliesConfig.value.length);
   const enemiesCount = computed(() => enemiesConfig.value.length);
@@ -381,6 +399,11 @@
 </script>
 
 <style scoped>
+  .encounter-setup__load-error {
+    margin: 0 0 0.75rem;
+    color: var(--color-danger);
+  }
+
   .encounter-setup {
     display: flex;
     flex-direction: column;

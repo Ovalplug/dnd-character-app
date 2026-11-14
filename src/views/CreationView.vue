@@ -1,259 +1,681 @@
 <template>
-  <div class="creation-view">
-    <div class="view-header">
-      <h1>Create & Manage</h1>
-      <p class="subtitle">Create characters, encounters, spellbooks, backpacks, and items</p>
+  <main class="create-page">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Your campaign toolkit</p>
+        <h1>Create &amp; Manage</h1>
+        <p class="subtitle">Build characters, prep adventures, and keep homebrew close at hand.</p>
+      </div>
+      <label class="search">
+        <span class="sr-only">Search tools</span>
+        <input v-model="searchQuery" type="search" placeholder="Find a tool…" />
+        <span aria-hidden="true">⌕</span>
+      </label>
+    </header>
+
+    <div class="summary-grid" aria-label="Saved content totals">
+      <div class="summary-card">
+        <span class="summary-value">{{ contentStore.monsters.length }}</span>
+        <span class="summary-label">Homebrew monsters</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-value">{{ contentStore.npcs.length }}</span>
+        <span class="summary-label">Saved NPCs</span>
+      </div>
+      <router-link class="summary-card summary-card--link" to="/characters">
+        <span class="summary-value">Characters</span>
+        <span class="summary-label">Open character list</span>
+      </router-link>
+      <router-link class="summary-card summary-card--link" to="/encounters">
+        <span class="summary-value">Encounters</span>
+        <span class="summary-label">Open encounter list</span>
+      </router-link>
     </div>
 
-    <div v-if="!isDataLoaded">
-      <Loading />
-    </div>
+    <p v-if="dataError" class="notice notice--error" role="alert">
+      {{ dataError }}
+      <button type="button" class="inline-button" @click="loadData">Retry</button>
+    </p>
+    <p v-if="contentError" class="notice notice--error" role="alert">{{ contentError }}</p>
 
-    <div v-else class="creation-grid">
-      <!-- Characters Section -->
-      <div class="section">
-        <h2>Characters</h2>
+    <section v-for="group in visibleGroups" :key="group.name" class="tool-section">
+      <div class="section-heading">
+        <div>
+          <h2>{{ group.name }}</h2>
+          <p>{{ group.description }}</p>
+        </div>
+      </div>
+      <div class="tool-grid">
         <button
-          @click="navigateTo('/create/fullCreate')"
-          :disabled="!isDataLoaded"
-          class="creation-button primary"
+          v-for="tool in group.tools"
+          :key="tool.title"
+          class="tool-card"
+          type="button"
+          :disabled="tool.requiresData && !isDataLoaded"
+          @click="router.push(tool.path)"
         >
-          <span class="button-icon">⚔️</span>
-          <span class="button-text">
-            <strong>Full Character</strong>
-            <small>Complete character sheet</small>
+          <span class="tool-icon" aria-hidden="true">{{ tool.icon }}</span>
+          <span class="tool-copy">
+            <strong>{{ tool.title }}</strong>
+            <small>{{ tool.description }}</small>
           </span>
+          <span class="tool-arrow" aria-hidden="true">↗</span>
         </button>
       </div>
+    </section>
 
-      <!-- Combat Section -->
-      <div class="section">
-        <h2>Combat</h2>
-        <button
-          @click="navigateTo('/create/encounter')"
-          :disabled="!isDataLoaded"
-          class="creation-button secondary"
-        >
-          <span class="button-icon">🎲</span>
-          <span class="button-text">
-            <strong>Encounter</strong>
-            <small>Combat encounter setup</small>
-          </span>
-        </button>
+    <section class="library">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Stored on this device</p>
+          <h2>Homebrew library</h2>
+          <p>Your custom monsters and generated NPCs, ready to revisit or update.</p>
+        </div>
+        <span class="library-count">{{ contentStore.creations.length }} saved</span>
       </div>
 
-      <!-- Resources Section -->
-      <div class="section">
-        <h2>Resources</h2>
-        <button
-          @click="navigateTo('/create/spellbook')"
-          :disabled="!isDataLoaded"
-          class="creation-button secondary"
-        >
-          <span class="button-icon">📖</span>
-          <span class="button-text">
-            <strong>Spellbook</strong>
-            <small>Manage spells and cantrips</small>
-          </span>
-        </button>
-        <button
-          @click="navigateTo('/create/backpack')"
-          :disabled="!isDataLoaded"
-          class="creation-button secondary"
-        >
-          <span class="button-icon">🎒</span>
-          <span class="button-text">
-            <strong>Backpack</strong>
-            <small>Manage inventory</small>
-          </span>
-        </button>
-        <button
-          @click="navigateTo('/create/item')"
-          :disabled="!isDataLoaded"
-          class="creation-button secondary"
-        >
-          <span class="button-icon">✨</span>
-          <span class="button-text">
-            <strong>Item</strong>
-            <small>Create custom items</small>
-          </span>
-        </button>
+      <div v-if="!contentStore.creations.length" class="empty-state">
+        <span class="empty-icon" aria-hidden="true">✦</span>
+        <strong>Your library is waiting</strong>
+        <p>Create a monster or generate an NPC to start building your campaign cast.</p>
       </div>
-    </div>
-  </div>
+      <div v-else class="saved-list">
+        <article v-for="creation in contentStore.creations" :key="creation.id" class="saved-card">
+          <div class="saved-card__icon" aria-hidden="true">
+            {{ creation.type === 'monster' ? '🐉' : '🧑‍🌾' }}
+          </div>
+          <div class="saved-card__body">
+            <div class="saved-card__title-row">
+              <h3>{{ creation.name }}</h3>
+              <span class="content-tag">{{ creation.type === 'monster' ? 'Monster' : 'NPC' }}</span>
+            </div>
+            <p v-if="creation.type === 'monster'">
+              {{
+                typeof creation.data.type === 'string'
+                  ? creation.data.type
+                  : creation.data.type.type
+              }}
+              · CR
+              {{ typeof creation.data.cr === 'string' ? creation.data.cr : creation.data.cr.cr }} ·
+              {{
+                creation.data.hp && typeof creation.data.hp !== 'number'
+                  ? creation.data.hp.average
+                  : creation.data.hp
+              }}
+              HP
+            </p>
+            <p v-else>
+              {{ creation.data.ancestry }} · {{ creation.data.role }} ·
+              {{ creation.data.alignment }}
+            </p>
+          </div>
+          <div class="saved-card__actions">
+            <button
+              type="button"
+              class="small-button"
+              @click="editCreation(creation.id, creation.type)"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              class="small-button small-button--danger"
+              @click="removeCreation(creation.id, creation.name)"
+            >
+              Delete
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
 </template>
 
 <script setup lang="ts">
+  import { computed, onMounted, ref } from 'vue';
   import { useRouter } from 'vue-router';
   import { useDataStore } from '../stores/dataStore';
-  import { onMounted, ref } from 'vue';
-  import Loading from '../components/resources/Loading.vue';
+  import { useCreatedContentStore } from '../stores/createdContentStore';
+  import type { SavedCreation } from '../types';
+
+  type Tool = {
+    title: string;
+    description: string;
+    icon: string;
+    path: string;
+    requiresData?: boolean;
+  };
+  type ToolGroup = { name: string; description: string; tools: Tool[] };
 
   const router = useRouter();
   const dataStore = useDataStore();
-  const isDataLoaded = ref(false);
+  const contentStore = useCreatedContentStore();
+  const searchQuery = ref('');
+  const isDataLoaded = ref(dataStore.loaded);
+  const dataError = ref('');
+  const contentError = ref('');
 
-  async function loadDataStore() {
-    if (!dataStore.loaded) {
-      try {
-        await dataStore.init();
-        isDataLoaded.value = true;
-      } catch (err) {}
-    } else {
+  const groups: ToolGroup[] = [
+    {
+      name: 'Characters',
+      description: 'Create a new hero or spin up a quick concept.',
+      tools: [
+        {
+          title: 'Full character',
+          description: 'Build a complete character sheet step by step.',
+          icon: '⚔️',
+          path: '/create/fullCreate',
+          requiresData: true,
+        },
+        {
+          title: 'Quick character',
+          description: 'Get a playable character started faster.',
+          icon: '⚡',
+          path: '/create/quickCreate',
+          requiresData: true,
+        },
+        {
+          title: 'Random character',
+          description: 'Generate a character concept for inspiration.',
+          icon: '🎲',
+          path: '/create/randomCreate',
+          requiresData: true,
+        },
+      ],
+    },
+    {
+      name: 'People & creatures',
+      description: 'Fill your world with memorable faces and foes.',
+      tools: [
+        {
+          title: 'NPC generator',
+          description: 'Generate, customize, and save a ready-to-play NPC.',
+          icon: '🧑‍🌾',
+          path: '/create/npc',
+        },
+        {
+          title: 'Monster creator',
+          description: 'Build a custom stat block for your bestiary.',
+          icon: '🐉',
+          path: '/create/monsterCreate',
+        },
+        {
+          title: 'Browse monsters',
+          description: 'Find creatures in the built-in reference library.',
+          icon: '📚',
+          path: '/resources',
+        },
+      ],
+    },
+    {
+      name: 'Adventure prep',
+      description: 'Set up the next session and test a battle plan.',
+      tools: [
+        {
+          title: 'Encounter builder',
+          description: 'Create and organize an encounter.',
+          icon: '🎲',
+          path: '/create/encounter',
+        },
+        {
+          title: 'Encounter simulator',
+          description: 'Choose teams, run combat, and compare outcomes.',
+          icon: '🛡️',
+          path: '/simulator',
+        },
+        {
+          title: 'Manage encounters',
+          description: 'Open, edit, or run saved encounters.',
+          icon: '🗂️',
+          path: '/encounters',
+        },
+      ],
+    },
+    {
+      name: 'Gear & magic',
+      description: 'Keep equipment, spellbooks, and references organized.',
+      tools: [
+        {
+          title: 'Spellbook',
+          description: 'Track spells, cantrips, and spell slots.',
+          icon: '📖',
+          path: '/create/spellbook',
+        },
+        {
+          title: 'Backpack',
+          description: 'Build and manage an inventory.',
+          icon: '🎒',
+          path: '/create/backpack',
+        },
+        {
+          title: 'Custom item',
+          description: 'Create a homebrew weapon, armor, or magic item.',
+          icon: '✨',
+          path: '/create/item',
+        },
+        {
+          title: 'Manage custom items',
+          description: 'Review items you have already made.',
+          icon: '🧰',
+          path: '/items',
+        },
+        {
+          title: 'Browse resources',
+          description: 'Explore spells, items, rules, classes, and more.',
+          icon: '🔎',
+          path: '/resources',
+        },
+      ],
+    },
+  ];
+
+  const visibleGroups = computed(() => {
+    const query = searchQuery.value.trim().toLocaleLowerCase();
+    return groups
+      .map(group => ({
+        ...group,
+        tools: group.tools.filter(
+          tool =>
+            !query ||
+            `${group.name} ${tool.title} ${tool.description}`.toLocaleLowerCase().includes(query)
+        ),
+      }))
+      .filter(group => group.tools.length > 0);
+  });
+
+  async function loadData() {
+    dataError.value = '';
+    try {
+      if (!dataStore.loaded) await dataStore.init();
       isDataLoaded.value = true;
+    } catch (error) {
+      console.error('Failed to load creation resources', error);
+      dataError.value = 'Character data could not load. Try again; other tools remain available.';
     }
   }
 
-  function navigateTo(path: string) {
-    router.push(path);
+  async function loadLibrary() {
+    contentError.value = '';
+    try {
+      await contentStore.load();
+    } catch (error) {
+      console.error('Failed to load saved creations', error);
+      contentError.value = 'Saved homebrew could not load from local storage.';
+    }
+  }
+
+  function editCreation(id: string, type: SavedCreation['type']) {
+    router.push(type === 'monster' ? `/create/monsterCreate/${id}` : `/create/npc/${id}`);
+  }
+
+  async function removeCreation(id: string, name: string) {
+    if (!window.confirm(`Delete "${name}" from your homebrew library?`)) return;
+    contentError.value = '';
+    try {
+      await contentStore.remove(id);
+    } catch (error) {
+      console.error('Failed to delete saved creation', error);
+      contentError.value = 'Could not delete this creation. Try again.';
+    }
   }
 
   onMounted(() => {
-    loadDataStore();
+    void loadData();
+    void loadLibrary();
   });
 </script>
 
 <style scoped>
-  .creation-view {
-    display: flex;
-    flex-direction: column;
+  .create-page {
+    display: grid;
     gap: 2rem;
-    padding: 2rem;
     max-width: 1200px;
     margin: 0 auto;
+    padding: 1.25rem 0 3rem;
   }
 
-  .view-header {
-    text-align: center;
-    margin-bottom: 1rem;
+  .page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
   }
 
-  .view-header h1 {
+  .page-header h1 {
     margin: 0;
     color: var(--color-primary);
-    font-size: 2.5rem;
+    font-size: clamp(1.8rem, 5vw, 2.5rem);
   }
 
-  .subtitle {
-    margin: 0.5rem 0 0 0;
+  .subtitle,
+  .section-heading p {
+    margin: 0.4rem 0 0;
+    color: var(--color-muted);
+  }
+
+  .eyebrow {
+    margin: 0 0 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: min(100%, 300px);
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-muted);
+  }
+
+  .search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .search span:last-child {
+    font-size: 1.4rem;
+  }
+
+  .sr-only {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .summary-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: 78px;
+    padding: 0.8rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .summary-value {
+    color: var(--color-primary);
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+
+  .summary-label {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+
+  .summary-card--link:hover,
+  .summary-card--link:focus-visible {
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-accent);
+  }
+
+  .tool-section,
+  .library {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .section-heading h2 {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: 1.3rem;
+  }
+
+  .tool-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: 0.75rem;
+  }
+
+  .tool-card {
+    display: grid;
+    grid-template-columns: 2.7rem 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 88px;
+    padding: 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 16%, transparent);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--color-card-shadow);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .tool-card:hover:not(:disabled),
+  .tool-card:focus-visible:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  .tool-card:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .tool-icon,
+  .saved-card__icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 10px;
+    background: var(--color-bg);
+    font-size: 1.35rem;
+  }
+
+  .tool-copy {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .tool-copy strong {
+    color: var(--color-primary);
+  }
+
+  .tool-copy small {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .tool-arrow {
     color: var(--color-muted);
     font-size: 1.1rem;
   }
 
-  .creation-grid {
+  .library {
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+  }
+
+  .library-count {
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .empty-state {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 2rem;
+    justify-items: center;
+    gap: 0.4rem;
+    padding: 1.5rem 1rem;
+    border: 1px dashed color-mix(in srgb, var(--color-primary) 28%, transparent);
+    border-radius: 10px;
+    text-align: center;
   }
 
-  .section {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .section h2 {
+  .empty-state p {
     margin: 0;
-    color: var(--color-primary);
-    font-size: 1.3rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 2px solid rgba(107, 46, 46, 0.2);
+    color: var(--color-muted);
+    font-size: 0.9rem;
   }
 
-  .creation-button {
+  .empty-icon {
+    color: var(--color-accent);
+    font-size: 1.8rem;
+  }
+
+  .saved-list {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .saved-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 12%, transparent);
+    border-radius: 10px;
+    background: var(--color-surface);
+  }
+
+  .saved-card__body {
+    min-width: 0;
+  }
+
+  .saved-card__title-row {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 1rem 1.5rem;
-    border: 1px solid rgba(107, 46, 46, 0.2);
-    border-radius: 8px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent);
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .saved-card h3 {
+    overflow: hidden;
+    margin: 0;
     color: var(--color-text);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-align: left;
     font-size: 1rem;
+    text-overflow: ellipsis;
   }
 
-  .creation-button:hover:not(:disabled) {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
-    border-color: var(--color-primary);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(107, 46, 46, 0.15);
-  }
-
-  .creation-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .creation-button.primary {
-    background: linear-gradient(135deg, var(--color-primary), #6b2e2e);
-    border-color: var(--color-primary);
-    color: white;
-  }
-
-  .creation-button.primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, #8b3e3e, #5c2424);
-    box-shadow: 0 6px 16px rgba(107, 46, 46, 0.3);
-  }
-
-  .creation-button.secondary {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent);
-    border-color: rgba(107, 46, 46, 0.2);
-    color: var(--color-text);
-  }
-
-  .button-icon {
-    font-size: 1.5rem;
-    flex-shrink: 0;
-  }
-
-  .button-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .button-text strong {
-    color: var(--color-primary);
-    font-weight: 600;
-  }
-
-  .creation-button.primary .button-text strong {
-    color: white;
-  }
-
-  .button-text small {
-    font-size: 0.85rem;
+  .saved-card p {
+    overflow: hidden;
+    margin: 0.25rem 0 0;
     color: var(--color-muted);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .creation-button.primary .button-text small {
-    color: rgba(255, 255, 255, 0.8);
+  .content-tag {
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-primary);
+    font-size: 0.7rem;
+    font-weight: 700;
   }
 
-  @media (max-width: 768px) {
-    .creation-view {
-      padding: 1rem;
+  .saved-card__actions {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  .small-button,
+  .inline-button {
+    min-height: 40px;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .small-button--danger {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  .notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 0;
+  }
+
+  .notice--error {
+    color: var(--color-danger);
+  }
+
+  @media (max-width: 760px) {
+    .summary-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 540px) {
+    .create-page {
       gap: 1.5rem;
+      padding-top: 0.75rem;
     }
 
-    .view-header h1 {
-      font-size: 2rem;
+    .page-header {
+      align-items: stretch;
     }
 
-    .creation-grid {
-      grid-template-columns: 1fr;
-      gap: 1.5rem;
+    .search {
+      width: auto;
     }
 
-    .creation-button {
-      padding: 0.8rem 1rem;
+    .saved-card {
+      grid-template-columns: auto minmax(0, 1fr);
     }
 
-    .button-icon {
-      font-size: 1.25rem;
+    .saved-card__actions {
+      grid-column: 2;
     }
   }
 </style>

@@ -1,6 +1,13 @@
 import Dexie from 'dexie';
 import type { Table } from 'dexie';
-import type { EncounterCreature, playerCharacter, SpellBook, Backpack, CustomItem } from '../types';
+import type {
+  EncounterCreature,
+  playerCharacter,
+  SpellBook,
+  Backpack,
+  CustomItem,
+  SavedCreation,
+} from '../types';
 
 export type Character = playerCharacter;
 
@@ -47,6 +54,7 @@ export class DndDatabase extends Dexie {
   spellBooks!: Table<SpellBook, string>;
   backpacks!: Table<Backpack, string>;
   customItems!: Table<CustomItem, string>;
+  savedCreations!: Table<SavedCreation, string>;
 
   constructor() {
     super('DndDatabase');
@@ -98,6 +106,17 @@ export class DndDatabase extends Dexie {
       spellBooks: '&id, name',
       backpacks: '&id, name',
       customItems: '&id, name',
+    });
+
+    this.version(8).stores({
+      characters: '&id, name, level, updatedAt',
+      settings: 'key',
+      notes: '&characterId, updatedAt',
+      encounters: '&id, name, updatedAt',
+      spellBooks: '&id, name',
+      backpacks: '&id, name',
+      customItems: '&id, name',
+      savedCreations: '&id, type, name, updatedAt',
     });
   }
 }
@@ -230,4 +249,20 @@ export async function getAllCustomItems(): Promise<CustomItem[]> {
 export async function updateCustomItem(item: CustomItem): Promise<void> {
   item.updatedAt = Date.now();
   await db.customItems.put(item);
+}
+
+export async function saveCreation(creation: SavedCreation): Promise<void> {
+  await db.savedCreations.put(creation);
+}
+
+export async function getSavedCreations(): Promise<SavedCreation[]> {
+  return db.savedCreations.orderBy('updatedAt').reverse().toArray();
+}
+
+export async function getSavedCreation(id: string): Promise<SavedCreation | undefined> {
+  return db.savedCreations.get(id);
+}
+
+export async function deleteSavedCreation(id: string): Promise<void> {
+  await db.savedCreations.delete(id);
 }

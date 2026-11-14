@@ -24,6 +24,8 @@ import BackpackView from '../components/items/BackpackView.vue';
 import CreateItem from '../components/items/CreateItem.vue';
 import ItemsView from '../components/items/ItemsView.vue';
 import EncounterSetupView from '../components/encounterSimulator/EncounterSetupView.vue';
+import MonsterCreator from '../components/creation/MonsterCreator.vue';
+import NpcGenerator from '../components/creation/NpcGenerator.vue';
 import { useDataStore } from '../stores/dataStore';
 
 const routes: Array<RouteRecordRaw> = [
@@ -42,7 +44,8 @@ const routes: Array<RouteRecordRaw> = [
     props: () => ({ dataStore: useDataStore() }),
   },
   { path: '/create/randomCreate', name: 'randomCreate', component: RandomCreation },
-  { path: '/create/monsterCreate', name: 'monsterCreate', component: PlaceHolder },
+  { path: '/create/monsterCreate/:id?', name: 'monsterCreate', component: MonsterCreator },
+  { path: '/create/npc/:id?', name: 'npcCreate', component: NpcGenerator },
   { path: '/create/spellCreate', name: 'spellCreate', component: PlaceHolder },
   { path: '/create/encounter', name: 'encounterCreate', component: EncounterCreation },
   { path: '/create/spellbook', name: 'spellbookCreate', component: CreateSpellbook },

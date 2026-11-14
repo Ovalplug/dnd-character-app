@@ -28,7 +28,7 @@
       <button class="home-card" @click="router.push('/create')">
         <img :src="plusIcon" class="home-card-icon" alt="" />
         <span class="home-card-label">Create</span>
-        <span class="home-card-sub">New encounter, spellbook, item</span>
+        <span class="home-card-sub">Characters, NPCs, monsters &amp; more</span>
       </button>
     </div>
   </div>
