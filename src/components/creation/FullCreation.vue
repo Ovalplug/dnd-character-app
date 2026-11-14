@@ -1,10 +1,48 @@
 <template>
   <div class="full-creation">
+    <aside class="creation-progress" aria-label="Character creation progress">
+      <div class="creation-progress__heading">
+        <span class="creation-progress__icon" aria-hidden="true">✦</span>
+        <div>
+          <p class="creation-progress__eyebrow">Your next adventure</p>
+          <h2>Character journey</h2>
+        </div>
+      </div>
+
+      <ol class="creation-progress__steps">
+        <li
+          v-for="(step, index) in activeSteps"
+          :key="step.id"
+          class="creation-progress__item"
+          :class="{
+            'creation-progress__item--current': index === currentStepIndex,
+            'creation-progress__item--complete': index < currentStepIndex,
+          }"
+        >
+          <button
+            type="button"
+            class="creation-progress__step"
+            :disabled="index >= currentStepIndex"
+            :aria-current="index === currentStepIndex ? 'step' : undefined"
+            :aria-label="
+              index < currentStepIndex ? `Revisit ${step.title}` : `Step ${index + 1}: ${step.title}`
+            "
+            @click="goToStep(index)"
+          >
+            <span class="creation-progress__number" aria-hidden="true">
+              {{ index < currentStepIndex ? '✓' : index + 1 }}
+            </span>
+            <span class="creation-progress__label">{{ step.title }}</span>
+          </button>
+        </li>
+      </ol>
+    </aside>
+
     <creation-step-frame
       :title="currentStep.title"
       :description="currentStep.description"
       :step-number="currentStepNumber"
-      :total-steps="steps.length"
+      :total-steps="activeSteps.length"
       :step-key="currentStep.id"
       :can-go-back="canGoBack"
       @previous="handlePreviousStep"
@@ -17,15 +55,11 @@
         @finishCreation="finishCreation"
       />
     </creation-step-frame>
-
-    <accordian-holder header="character json">
-      <pre class="character-json">{{ store.currNewCharacter }}</pre>
-    </accordian-holder>
   </div>
 </template>
 
 <script lang="ts" setup>
-  import { computed } from 'vue';
+  import { computed, ref } from 'vue';
   import { useCharacterStore } from '../../stores/characterStore';
   import ClassSelection from './sections/ClassSelection.vue';
   import NameSelector from './sections/NameSelector.vue';
@@ -33,8 +67,6 @@
   import BackgroundSelection from './sections/BackgroundSelection.vue';
   import AbilityScoreSelection from './sections/AbilityscoreSelection.vue';
   import SubclassSelection from './sections/SubclassSelection.vue';
-  import { ref } from 'vue';
-  import AccordianHolder from '../AccordianHolder.vue';
   import LanguageSelection from './sections/LanguageSelection.vue';
   import ProficiencySelection from './sections/ProficiencySelection.vue';
   import SummarySection from './sections/SummarySection.vue';
@@ -155,14 +187,21 @@
     },
   ]);
   const currStep = ref<CreationStepId>(steps.value[0]!.id);
+  const activeSteps = computed(() => steps.value.filter(step => !shouldSkipStep(step.id)));
   const currentStepIndex = computed(() =>
-    steps.value.findIndex(step => step.id === currStep.value)
+    activeSteps.value.findIndex(step => step.id === currStep.value)
   );
   const currentStepNumber = computed(() => currentStepIndex.value + 1);
   const currentStep = computed<CreationStep>(
-    () => steps.value[currentStepIndex.value] ?? steps.value[0]!
+    () => activeSteps.value[currentStepIndex.value] ?? activeSteps.value[0]!
   );
   const canGoBack = computed(() => currentStepIndex.value > 0);
+
+  function goToStep(index: number) {
+    if (index >= 0 && index < currentStepIndex.value) {
+      currStep.value = activeSteps.value[index]!.id;
+    }
+  }
 
   function shouldSkipStep(stepId: CreationStepId) {
     if (stepId !== 'subclass') return false;
@@ -181,28 +220,20 @@
   function findStepIndex(startIndex: number, direction: 1 | -1) {
     let nextIndex = startIndex + direction;
 
-    while (nextIndex >= 0 && nextIndex < steps.value.length) {
-      const candidateStep = steps.value[nextIndex];
-      if (candidateStep && !shouldSkipStep(candidateStep.id)) {
-        return nextIndex;
-      }
-      nextIndex += direction;
-    }
-
-    return -1;
+    return nextIndex >= 0 && nextIndex < activeSteps.value.length ? nextIndex : -1;
   }
 
   function handleNextStep() {
     const nextIndex = findStepIndex(currentStepIndex.value, 1);
     if (nextIndex !== -1) {
-      currStep.value = steps.value[nextIndex]!.id;
+      currStep.value = activeSteps.value[nextIndex]!.id;
     }
   }
 
   function handlePreviousStep() {
     const previousIndex = findStepIndex(currentStepIndex.value, -1);
     if (previousIndex !== -1) {
-      currStep.value = steps.value[previousIndex]!.id;
+      currStep.value = activeSteps.value[previousIndex]!.id;
     }
   }
 
@@ -217,14 +248,170 @@
 
 <style scoped>
   .full-creation {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+    display: grid;
+    grid-template-columns: minmax(13rem, 0.32fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    width: 100%;
   }
 
-  .character-json {
+  .creation-progress {
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--color-card-shadow);
+  }
+
+  .creation-progress__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .creation-progress__icon {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    color: var(--color-accent);
+    font-size: 1.25rem;
+  }
+
+  .creation-progress__eyebrow {
+    margin: 0 0 0.15rem;
+    color: var(--color-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .creation-progress h2 {
     margin: 0;
-    white-space: pre-wrap;
-    word-break: break-word;
+    font-size: 1rem;
+  }
+
+  .creation-progress__steps {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .creation-progress__step {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 0.65rem;
+    background: transparent;
+    color: var(--color-muted);
+    font: inherit;
+    text-align: left;
+  }
+
+  .creation-progress__step:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .creation-progress__step:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+    color: var(--color-text);
+  }
+
+  .creation-progress__step:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .creation-progress__item--current .creation-progress__step {
+    border-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
+  .creation-progress__item--complete .creation-progress__step {
+    color: var(--color-text);
+  }
+
+  .creation-progress__number {
+    display: grid;
+    width: 1.65rem;
+    height: 1.65rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--color-muted) 35%, transparent);
+    border-radius: 50%;
+    color: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .creation-progress__item--current .creation-progress__number,
+  .creation-progress__item--complete .creation-progress__number {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: white;
+  }
+
+  .creation-progress__label {
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+
+  @media (max-width: 760px) {
+    .full-creation {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .creation-progress {
+      position: static;
+      gap: 0.75rem;
+      padding: 0.8rem;
+    }
+
+    .creation-progress__steps {
+      display: flex;
+      overflow-x: auto;
+      gap: 0.35rem;
+      padding: 0.1rem 0.1rem 0.35rem;
+      scrollbar-width: thin;
+    }
+
+    .creation-progress__item {
+      flex: 0 0 auto;
+    }
+
+    .creation-progress__step {
+      width: auto;
+      gap: 0.45rem;
+      padding-inline: 0.45rem;
+    }
+
+    .creation-progress__label {
+      max-width: 8rem;
+      white-space: nowrap;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .creation-progress__step {
+      transition:
+        background-color 160ms ease,
+        color 160ms ease;
+    }
   }
 </style>

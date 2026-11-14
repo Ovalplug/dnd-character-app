@@ -22,7 +22,14 @@
         </button>
       </div>
 
-      <div class="creation-step-frame__meter" aria-hidden="true">
+      <div
+        class="creation-step-frame__meter"
+        role="progressbar"
+        :aria-label="`Creation progress: step ${stepNumber} of ${totalSteps}`"
+        :aria-valuenow="stepNumber"
+        aria-valuemin="1"
+        :aria-valuemax="totalSteps"
+      >
         <span class="creation-step-frame__meter-fill" :style="meterStyle"></span>
       </div>
     </header>
@@ -61,13 +68,18 @@
   .creation-step-frame {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.25rem;
     padding: 1rem;
-    border-radius: 14px;
-    background: radial-gradient(circle at top right, rgba(201, 164, 75, 0.18), transparent 28%),
-      linear-gradient(180deg, rgba(255, 248, 235, 0.96), rgba(239, 230, 208, 0.96));
-    border: 1px solid rgba(107, 46, 46, 0.16);
-    box-shadow: 0 8px 20px rgba(31, 27, 22, 0.1);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+    border-radius: var(--radius);
+    background:
+      radial-gradient(
+        circle at top right,
+        color-mix(in srgb, var(--color-accent) 10%, transparent),
+        transparent 30%
+      ),
+      var(--color-surface);
+    box-shadow: var(--color-card-shadow);
   }
 
   .creation-step-frame__header {
@@ -111,10 +123,11 @@
 
   .creation-step-frame__back {
     flex-shrink: 0;
-    padding: 0.45rem 0.85rem;
+    min-height: 44px;
+    padding: 0.5rem 0.9rem;
     border-radius: 8px;
-    border: 1px solid rgba(107, 46, 46, 0.22);
-    background: rgba(255, 252, 245, 0.92);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
     color: var(--color-primary);
     font-size: 0.88rem;
     font-weight: 600;
@@ -122,15 +135,20 @@
   }
 
   .creation-step-frame__back:hover {
-    background: rgba(255, 248, 235, 1);
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  }
+
+  .creation-step-frame__back:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   .creation-step-frame__meter {
     width: 100%;
-    height: 3px;
+    height: 5px;
     overflow: hidden;
     border-radius: 999px;
-    background: rgba(107, 46, 46, 0.12);
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent);
   }
 
   .creation-step-frame__meter-fill {
@@ -143,5 +161,15 @@
 
   .creation-step-frame__body {
     min-width: 0;
+  }
+
+  @media (max-width: 480px) {
+    .creation-step-frame {
+      padding: 0.85rem;
+    }
+
+    .creation-step-frame__headline-row {
+      align-items: center;
+    }
   }
 </style>
