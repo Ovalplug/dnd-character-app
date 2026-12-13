@@ -19,18 +19,33 @@ describe('Validation checks', () => {
   });
 
   it('ProfilingData interface has required fields', () => {
-    const pd = { totalMs: 1, initMs: 1, roundsMs: 1, actionCandidatesMs: 1, attackResolveMs: 1, spellResolveMs: 1, roundCount: 1, turnCount: 1, hotPaths: [] };
+    const pd = {
+      totalMs: 1,
+      initMs: 1,
+      roundsMs: 1,
+      actionCandidatesMs: 1,
+      attackResolveMs: 1,
+      spellResolveMs: 1,
+      roundCount: 1,
+      turnCount: 1,
+      hotPaths: [],
+    };
     expect(pd.hotPaths).toBeDefined();
     expect(pd.initMs).toBe(1);
   });
 
   it('SimulationEngine creates profiling when enabled', () => {
-    const engine = new SimulationEngine({
-      map: makeGameMap(5, 5),
-      combatants: [{ monster: makeMonster('X'), team: 'allies', role: 'Tank', position: makePosition(0, 0) }],
-      resourceMode: 'balanced',
-      roundLimit: 1,
-    }, () => 0.5);
+    const engine = new SimulationEngine(
+      {
+        map: makeGameMap(5, 5),
+        combatants: [
+          { monster: makeMonster('X'), team: 'allies', role: 'Tank', position: makePosition(0, 0) },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 1,
+      },
+      () => 0.5
+    );
     expect(typeof (engine as any).profiling).toBe('object');
     expect(typeof (engine as any).profiling.phaseDurations).toBe('object');
   });

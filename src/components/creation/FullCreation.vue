@@ -25,7 +25,9 @@
             :disabled="index >= currentStepIndex"
             :aria-current="index === currentStepIndex ? 'step' : undefined"
             :aria-label="
-              index < currentStepIndex ? `Revisit ${step.title}` : `Step ${index + 1}: ${step.title}`
+              index < currentStepIndex
+                ? `Revisit ${step.title}`
+                : `Step ${index + 1}: ${step.title}`
             "
             @click="goToStep(index)"
           >
@@ -409,9 +411,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .creation-progress__step {
-      transition:
-        background-color 160ms ease,
-        color 160ms ease;
+      transition: background-color 160ms ease, color 160ms ease;
     }
   }
 </style>

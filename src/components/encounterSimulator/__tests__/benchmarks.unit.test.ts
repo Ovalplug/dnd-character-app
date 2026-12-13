@@ -15,12 +15,17 @@ describe('Performance Benchmarks', () => {
 
   it('engine init baseline (< 50ms)', () => {
     const s = performance.now();
-    new SimulationEngine({
-      map: makeGameMap(10, 10),
-      combatants: [{ monster: makeMonster('X'), team: 'allies', role: 'Tank', position: makePosition(1, 1) }],
-      resourceMode: 'balanced',
-      roundLimit: 3,
-    }, () => 0.5);
+    new SimulationEngine(
+      {
+        map: makeGameMap(10, 10),
+        combatants: [
+          { monster: makeMonster('X'), team: 'allies', role: 'Tank', position: makePosition(1, 1) },
+        ],
+        resourceMode: 'balanced',
+        roundLimit: 3,
+      },
+      () => 0.5
+    );
     const duration = performance.now() - s;
     console.log(`Benchmark: Engine init = ${duration.toFixed(2)}ms`);
     expect(duration).toBeLessThan(500);

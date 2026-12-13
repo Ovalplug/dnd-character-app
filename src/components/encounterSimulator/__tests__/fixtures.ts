@@ -15,13 +15,14 @@ export const makeGameMap = (w = 10, h = 10) => {
   return map;
 };
 
-export const makeMonster = (name: string, opts: Partial<Monster> = {}): Monster => ({
-  name,
-  hp: opts.hp ?? 30,
-  ac: opts.ac ?? 15,
-  speed: opts.speed ?? { walk: 30 },
-  dex: opts.dex ?? 10,
-  str: opts.str ?? 10,
-  cr: opts.cr ?? '1',
-  ...opts,
-} as Monster);
+export const makeMonster = (name: string, opts: Partial<Monster> = {}): Monster =>
+  ({
+    name,
+    hp: opts.hp ?? 30,
+    ac: opts.ac ?? 15,
+    speed: opts.speed ?? { walk: 30 },
+    dex: opts.dex ?? 10,
+    str: opts.str ?? 10,
+    cr: opts.cr ?? '1',
+    ...opts,
+  } as Monster);

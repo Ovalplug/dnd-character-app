@@ -28,12 +28,14 @@ describe('SimulationEngine — Unit (with fixtures)', () => {
   it('creates profiling data', () => {
     const config = {
       map: makeGameMap(),
-      combatants: [{
-        monster: makeMonster('Goblin'),
-        team: 'enemies' as const,
-        role: 'DamageDealer' as const,
-        position: makePosition(5, 5),
-      }],
+      combatants: [
+        {
+          monster: makeMonster('Goblin'),
+          team: 'enemies' as const,
+          role: 'DamageDealer' as const,
+          position: makePosition(5, 5),
+        },
+      ],
       resourceMode: 'balanced' as 'balanced',
       roundLimit: 5,
     };

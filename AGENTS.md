@@ -4,17 +4,17 @@
 
 ## Commands
 
-| Command | What |
-|---|---|
-| `npm run dev` | Start Vite dev server |
-| `npm run build` | Type-check (`vue-tsc -b`) then build to `dist/` |
-| `npm run test` | Run Vitest suite |
-| `npm run test:watch` | Interactive Vitest watcher |
-| `npm run test:coverage` | Run tests with V8 coverage |
-| `npm run preview` | Preview production build |
-| `npm run format` | Prettier write (same as `pretty`) |
-| `npm run full` | Format → build → start dev server (full smoke test) |
-| `npm run buildapp` | Build + `cap sync android` + open Android Studio |
+| Command                 | What                                                |
+| ----------------------- | --------------------------------------------------- |
+| `npm run dev`           | Start Vite dev server                               |
+| `npm run build`         | Type-check (`vue-tsc -b`) then build to `dist/`     |
+| `npm run test`          | Run Vitest suite                                    |
+| `npm run test:watch`    | Interactive Vitest watcher                          |
+| `npm run test:coverage` | Run tests with V8 coverage                          |
+| `npm run preview`       | Preview production build                            |
+| `npm run format`        | Prettier write (same as `pretty`)                   |
+| `npm run full`          | Format → build → start dev server (full smoke test) |
+| `npm run buildapp`      | Build + `cap sync android` + open Android Studio    |
 
 ## Project Structure
 

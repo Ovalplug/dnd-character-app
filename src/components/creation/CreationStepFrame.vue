@@ -72,8 +72,7 @@
     padding: 1rem;
     border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
     border-radius: var(--radius);
-    background:
-      radial-gradient(
+    background: radial-gradient(
         circle at top right,
         color-mix(in srgb, var(--color-accent) 10%, transparent),
         transparent 30%

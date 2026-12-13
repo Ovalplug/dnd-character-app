@@ -95,7 +95,8 @@ export class AIDecisionMaker {
     }
 
     if (candidate.isAreaAttack) {
-      score += 4 + (candidate.targetCount && candidate.targetCount > 1 ? candidate.targetCount * 1.5 : 0);
+      score +=
+        4 + (candidate.targetCount && candidate.targetCount > 1 ? candidate.targetCount * 1.5 : 0);
     }
 
     if (candidate.inflictsConditions?.length) {
