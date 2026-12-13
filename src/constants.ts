@@ -1,5 +1,5 @@
 export const APP_VERSION = '6.0.1';
-// character creator v6.0.0
+// character creator v6.0.1
 
 import type { PlayerSkills, SavingThrow, AbilityScoreValues } from './types';
 
