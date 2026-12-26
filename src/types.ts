@@ -981,6 +981,17 @@ export type CustomItem = Item & {
   updatedAt: number;
 };
 
+export type NpcStats = {
+  cr: string;
+  ac: number;
+  hp: number;
+  scores: Record<SavingThrow, number>;
+  attackBonus: number;
+  damage: string;
+};
+
+export type NpcMonsterLink = { name: string; source: string };
+
 export type GeneratedNpc = {
   ancestry: string;
   pronouns: string;
@@ -992,6 +1003,8 @@ export type GeneratedNpc = {
   flaw: string;
   appearance: string;
   secret: string;
+  stats?: NpcStats;
+  monsterLink?: NpcMonsterLink;
 };
 
 type SavedCreationBase = {

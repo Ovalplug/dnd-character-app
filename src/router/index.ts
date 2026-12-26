@@ -55,6 +55,7 @@ const routes: Array<RouteRecordRaw> = [
   { path: '/create/item', name: 'itemCreate', component: CreateItem },
   { path: '/items', name: 'items', component: ItemsView },
   { path: '/items/:id', name: 'itemDetail', component: ItemsView },
+  { path: '/items/:id/edit', name: 'itemEdit', component: CreateItem },
   { path: '/encounter/edit', name: 'EditEncounter', component: EditEncounter },
   { path: '/encounter/run', name: 'RunEncounter', component: EncounterMain },
   { path: '/encounters', name: 'encounters', component: EncounterListView },

@@ -14,64 +14,185 @@
         <div class="section-heading">
           <div>
             <h2>Character</h2>
-            <p>Reroll any details you want to change.</p>
+            <p>Lock any detail to keep it when you generate again.</p>
           </div>
-          <button class="button button--secondary" type="button" @click="generateNpc">
-            Generate NPC
-          </button>
+          <div class="section-actions">
+            <label class="field">
+              <span>Challenge rating</span>
+              <select v-model="targetCr" @change="syncStatsCr">
+                <option v-for="cr in CHALLENGE_RATINGS" :key="cr" :value="cr">CR {{ cr }}</option>
+              </select>
+            </label>
+            <button class="button button--secondary" type="button" @click="generate">
+              Generate NPC
+            </button>
+          </div>
         </div>
         <div class="field-grid">
-          <label class="field">
-            <span>Name *</span>
-            <input v-model.trim="name" required maxlength="80" placeholder="Mira Thornfield" />
-          </label>
-          <label class="field">
-            <span>Ancestry</span>
-            <input v-model.trim="npc.ancestry" maxlength="60" />
-          </label>
-          <label class="field">
-            <span>Pronouns</span>
-            <input v-model.trim="npc.pronouns" maxlength="40" />
-          </label>
-          <label class="field">
-            <span>Role</span>
-            <input v-model.trim="npc.role" maxlength="80" />
-          </label>
-          <label class="field field--wide">
-            <span>Alignment</span>
-            <input v-model.trim="npc.alignment" maxlength="60" />
-          </label>
+          <div class="field">
+            <div class="field-label">
+              <label for="npc-name">Name *</label>
+              <label class="lock">
+                <input v-model="locked.name" type="checkbox" aria-label="Lock name" />
+                <span>Lock</span>
+              </label>
+            </div>
+            <input
+              id="npc-name"
+              v-model.trim="draft.name"
+              required
+              maxlength="80"
+              placeholder="Mira Thornfield"
+            />
+          </div>
+          <div
+            v-for="field in identityFields"
+            :key="field.key"
+            :class="['field', field.wide && 'field--wide']"
+          >
+            <div class="field-label">
+              <label :for="`npc-${field.key}`">{{ field.label }}</label>
+              <label class="lock">
+                <input
+                  v-model="locked[field.key]"
+                  type="checkbox"
+                  :aria-label="`Lock ${field.label}`"
+                />
+                <span>Lock</span>
+              </label>
+            </div>
+            <input :id="`npc-${field.key}`" v-model.trim="draft[field.key]" maxlength="80" />
+          </div>
         </div>
       </section>
 
       <section class="form-section">
         <h2>At the table</h2>
         <div class="field-grid">
-          <label class="field">
-            <span>Personality</span>
-            <textarea v-model.trim="npc.personality" rows="2" maxlength="240" />
-          </label>
-          <label class="field">
-            <span>Ideal</span>
-            <textarea v-model.trim="npc.ideal" rows="2" maxlength="240" />
-          </label>
-          <label class="field">
-            <span>Bond</span>
-            <textarea v-model.trim="npc.bond" rows="2" maxlength="240" />
-          </label>
-          <label class="field">
-            <span>Flaw</span>
-            <textarea v-model.trim="npc.flaw" rows="2" maxlength="240" />
-          </label>
-          <label class="field">
-            <span>Appearance</span>
-            <textarea v-model.trim="npc.appearance" rows="2" maxlength="240" />
-          </label>
-          <label class="field">
-            <span>Secret</span>
-            <textarea v-model.trim="npc.secret" rows="2" maxlength="240" />
-          </label>
+          <div v-for="field in tableFields" :key="field.key" class="field">
+            <div class="field-label">
+              <label :for="`npc-${field.key}`">{{ field.label }}</label>
+              <label class="lock">
+                <input
+                  v-model="locked[field.key]"
+                  type="checkbox"
+                  :aria-label="`Lock ${field.label}`"
+                />
+                <span>Lock</span>
+              </label>
+            </div>
+            <textarea
+              :id="`npc-${field.key}`"
+              v-model.trim="draft[field.key]"
+              rows="2"
+              maxlength="240"
+            />
+          </div>
         </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-heading">
+          <div>
+            <h2>Quick stats</h2>
+            <p>Stats fitted to the role and CR. Edit any value by hand.</p>
+          </div>
+          <div class="section-actions">
+            <label class="lock">
+              <input v-model="locked.stats" type="checkbox" aria-label="Lock stats" />
+              <span>Lock stats</span>
+            </label>
+            <button
+              class="button button--secondary"
+              type="button"
+              :disabled="locked.stats"
+              @click="rerollStats"
+            >
+              {{ draft.stats ? 'Roll stats' : 'Add stats' }}
+            </button>
+          </div>
+        </div>
+        <template v-if="draft.stats">
+          <div class="stats-grid">
+            <label class="field">
+              <span>AC</span>
+              <input v-model.number="draft.stats.ac" type="number" min="1" max="30" />
+            </label>
+            <label class="field">
+              <span>HP</span>
+              <input v-model.number="draft.stats.hp" type="number" min="1" max="999" />
+            </label>
+            <label class="field">
+              <span>Attack bonus</span>
+              <input v-model.number="draft.stats.attackBonus" type="number" min="-5" max="30" />
+            </label>
+            <label class="field">
+              <span>Damage</span>
+              <input v-model.trim="draft.stats.damage" maxlength="40" placeholder="1d8 + 2" />
+            </label>
+          </div>
+          <div class="ability-grid">
+            <label v-for="key in ABILITY_KEYS" :key="key" class="field">
+              <span>{{ ABILITY_NAMES[key] }}</span>
+              <input v-model.number="draft.stats.scores[key]" type="number" min="1" max="30" />
+              <small class="hint">{{ modifierText(draft.stats.scores[key]) }}</small>
+            </label>
+          </div>
+        </template>
+        <p v-else class="hint">No quick stats yet. Add stats to fill them from the role and CR.</p>
+      </section>
+
+      <section class="form-section">
+        <h2>Linked monster</h2>
+        <p class="hint">
+          Connect this NPC to an official monster to copy its stats or open its stat block.
+        </p>
+        <div class="link-row">
+          <label class="field">
+            <span>Monster</span>
+            <input
+              v-model.trim="monsterQuery"
+              list="npc-monster-list"
+              placeholder="Search by name"
+              @keydown.enter.prevent="linkMonster"
+            />
+          </label>
+          <datalist id="npc-monster-list">
+            <option v-for="key in monsterKeys" :key="key" :value="key" />
+          </datalist>
+        </div>
+        <p v-if="linkError" class="message" role="alert">{{ linkError }}</p>
+        <div class="link-actions">
+          <button class="button button--secondary" type="button" @click="linkMonster">Link</button>
+          <button
+            v-if="linkedMonster"
+            class="button button--secondary"
+            type="button"
+            @click="statBlockOpen = true"
+          >
+            View stat block
+          </button>
+          <button
+            v-if="linkedMonster"
+            class="button button--secondary"
+            type="button"
+            :disabled="locked.stats"
+            @click="copyLinkedStats"
+          >
+            Copy stats
+          </button>
+          <button
+            v-if="draft.monsterLink"
+            class="button button--secondary"
+            type="button"
+            @click="unlinkMonster"
+          >
+            Unlink
+          </button>
+        </div>
+        <p v-if="draft.monsterLink" class="hint">
+          Linked to {{ draft.monsterLink.name }} ({{ draft.monsterLink.source }})
+        </p>
       </section>
 
       <p v-if="errorMessage" class="message" role="alert">{{ errorMessage }}</p>
@@ -84,6 +205,14 @@
         </button>
       </div>
     </form>
+
+    <PopOut
+      v-if="statBlockOpen && linkedMonster"
+      :title="linkedMonster.name"
+      @close="statBlockOpen = false"
+    >
+      <SingleMonster :monster="linkedMonster" :spells="dataStore.spells" />
+    </PopOut>
   </div>
 </template>
 
@@ -91,127 +220,57 @@
   import { computed, onMounted, reactive, ref } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { v4 as uuidv4 } from 'uuid';
+  import SingleMonster from '../resources/SingleMonster.vue';
+  import PopOut from '../PopOut.vue';
   import { useCreatedContentStore } from '../../stores/createdContentStore';
-  import type { GeneratedNpc, SavedNpc } from '../../types';
+  import { useDataStore } from '../../stores/dataStore';
+  import type { Monster, NpcStats, SavedNpc } from '../../types';
+  import {
+    ABILITY_KEYS,
+    ABILITY_NAMES,
+    CHALLENGE_RATINGS,
+    abilityModifier,
+    formatSigned,
+  } from './monsterBuilder';
+  import {
+    draftToNpcData,
+    generateNpcDraft,
+    npcStatsFromMonster,
+    rollStatsForRole,
+    type NpcDraft,
+    type NpcLockKey,
+    type NpcTextKey,
+  } from './npcGenerator';
 
-  const firstNames = [
-    'Mira',
-    'Tomas',
-    'Kestrel',
-    'Nym',
-    'Bran',
-    'Sable',
-    'Ilyra',
-    'Rook',
-    'Perrin',
-    'Vesha',
-    'Dain',
-    'Lio',
+  const identityFields: { key: NpcTextKey; label: string; wide?: boolean }[] = [
+    { key: 'ancestry', label: 'Ancestry' },
+    { key: 'pronouns', label: 'Pronouns' },
+    { key: 'role', label: 'Role' },
+    { key: 'alignment', label: 'Alignment', wide: true },
   ];
-  const surnames = [
-    'Thornfield',
-    'Ashdown',
-    'Brightwater',
-    'Ironwood',
-    'Moss',
-    'Quickstep',
-    'Duskwhisper',
-    'Stone',
-    'Redfern',
-    'Blackbriar',
-  ];
-  const ancestries = [
-    'Human',
-    'Elf',
-    'Dwarf',
-    'Halfling',
-    'Gnome',
-    'Dragonborn',
-    'Tiefling',
-    'Orc',
-  ];
-  const roles = [
-    'Traveling merchant',
-    'Retired soldier',
-    'Village healer',
-    'Curious scholar',
-    'Guild artisan',
-    'Street performer',
-    'Caravan guard',
-    'Local guide',
-    'Temple acolyte',
-    'Information broker',
-  ];
-  const alignments = [
-    'Lawful good',
-    'Neutral good',
-    'Chaotic good',
-    'Lawful neutral',
-    'True neutral',
-    'Chaotic neutral',
-    'Lawful evil',
-    'Neutral evil',
-    'Chaotic evil',
-  ];
-  const personalities = [
-    'Speaks softly, but never backs down from a promise.',
-    'Treats every stranger like a potential friend.',
-    'Measures every word and notices everything.',
-    'Uses humor to hide how worried they are.',
-    'Has a story for every occasion, most of them true.',
-    'Gets excited about tiny details others overlook.',
-  ];
-  const ideals = [
-    'People deserve a second chance.',
-    'Knowledge should never be hoarded.',
-    'Order keeps the vulnerable safe.',
-    'Freedom matters more than comfort.',
-    'A fair deal is worth protecting.',
-    'Family is chosen as much as inherited.',
-  ];
-  const bonds = [
-    'Saving money to bring a missing sibling home.',
-    'Protecting the neighborhood that raised them.',
-    'Searching for the person who taught them their trade.',
-    'Keeping an old promise to a departed friend.',
-    'Trying to restore a family heirloom.',
-    'Owes a dangerous favor to someone powerful.',
-  ];
-  const flaws = [
-    'Cannot resist a risky wager.',
-    'Holds a grudge longer than they should.',
-    'Will take the blame to avoid asking for help.',
-    'Trusts confident people too quickly.',
-    'Cannot keep a secret when nervous.',
-    'Puts duty ahead of their own safety.',
-  ];
-  const appearances = [
-    'A weathered coat covered in carefully mended patches.',
-    'Brightly polished boots and ink-stained fingers.',
-    'A small collection of charms pinned to their collar.',
-    'A silver streak in their hair and a steady gaze.',
-    'A warm smile, a missing front tooth, and a quick stride.',
-    'A neat uniform with one conspicuously mismatched button.',
-  ];
-  const secrets = [
-    'Quietly sends money to a rival who once saved their life.',
-    'Has been hiding a letter that could change a local inheritance.',
-    'Knows a shortcut into a place everyone thinks is sealed.',
-    'Is using a false name to escape an old mistake.',
-    'Has seen the party before, but cannot remember where.',
-    'Keeps a map to a treasure they are afraid to find.',
+
+  const tableFields: { key: NpcTextKey; label: string }[] = [
+    { key: 'personality', label: 'Personality' },
+    { key: 'ideal', label: 'Ideal' },
+    { key: 'bond', label: 'Bond' },
+    { key: 'flaw', label: 'Flaw' },
+    { key: 'appearance', label: 'Appearance' },
+    { key: 'secret', label: 'Secret' },
   ];
 
   const route = useRoute();
   const router = useRouter();
   const contentStore = useCreatedContentStore();
+  const dataStore = useDataStore();
   const recordId = typeof route.params.id === 'string' ? route.params.id : undefined;
   const isEditing = computed(() => !!recordId);
-  const name = ref('');
   const createdAt = ref(Date.now());
   const saving = ref(false);
   const errorMessage = ref('');
-  const npc = reactive<GeneratedNpc>({
+  const targetCr = ref('1');
+  const locked = reactive<Partial<Record<NpcLockKey, boolean>>>({});
+  const draft = reactive<NpcDraft>({
+    name: '',
     ancestry: '',
     pronouns: '',
     role: '',
@@ -224,39 +283,108 @@
     secret: '',
   });
 
-  function choose<T>(values: T[]): T {
-    return values[Math.floor(Math.random() * values.length)]!;
+  const monsterQuery = ref('');
+  const linkError = ref('');
+  const statBlockOpen = ref(false);
+
+  const linkableMonsters = computed<Monster[]>(() => [
+    ...dataStore.monsters,
+    ...contentStore.monsters.flatMap(creation =>
+      creation.type === 'monster' ? [creation.data] : []
+    ),
+  ]);
+
+  const monsterByKey = computed(
+    () =>
+      new Map<string, Monster>(
+        linkableMonsters.value.map(monster => [`${monster.name} (${monster.source})`, monster])
+      )
+  );
+  const monsterKeys = computed(() => [...monsterByKey.value.keys()]);
+
+  const linkedMonster = computed<Monster | undefined>(() => {
+    const link = draft.monsterLink;
+    if (!link) return undefined;
+    return linkableMonsters.value.find(
+      monster => monster.name === link.name && monster.source === link.source
+    );
+  });
+
+  function modifierText(score: number): string {
+    return Number.isFinite(score) ? formatSigned(abilityModifier(score)) : '–';
   }
 
-  function generateNpc() {
-    const first = choose(firstNames);
-    name.value = `${first} ${choose(surnames)}`;
-    npc.ancestry = choose(ancestries);
-    npc.pronouns = choose(['she/her', 'he/him', 'they/them']);
-    npc.role = choose(roles);
-    npc.alignment = choose(alignments);
-    npc.personality = choose(personalities);
-    npc.ideal = choose(ideals);
-    npc.bond = choose(bonds);
-    npc.flaw = choose(flaws);
-    npc.appearance = choose(appearances);
-    npc.secret = choose(secrets);
+  function syncStatsCr() {
+    if (draft.stats) draft.stats.cr = targetCr.value;
+  }
+
+  function generate() {
+    Object.assign(draft, generateNpcDraft(draft, { locked: { ...locked }, cr: targetCr.value }));
+    if (!draft.monsterLink) monsterQuery.value = '';
+  }
+
+  function rerollStats() {
+    draft.stats = rollStatsForRole(draft.role, targetCr.value);
+    delete draft.monsterLink;
+    monsterQuery.value = '';
+  }
+
+  function linkMonster() {
+    linkError.value = '';
+    const monster = monsterByKey.value.get(monsterQuery.value.trim());
+    if (!monster) {
+      linkError.value = 'Pick a monster from the list to link it.';
+      return;
+    }
+    draft.monsterLink = { name: monster.name, source: monster.source };
+  }
+
+  function unlinkMonster() {
+    delete draft.monsterLink;
+    monsterQuery.value = '';
+    statBlockOpen.value = false;
+  }
+
+  function copyLinkedStats() {
+    if (!linkedMonster.value) return;
+    const stats: NpcStats = npcStatsFromMonster(linkedMonster.value);
+    draft.stats = stats;
+    targetCr.value = stats.cr;
+  }
+
+  function statsAreValid(stats: NpcStats): boolean {
+    const numbers = [
+      stats.ac,
+      stats.hp,
+      stats.attackBonus,
+      ...ABILITY_KEYS.map(key => stats.scores[key]),
+    ];
+    return numbers.every(value => Number.isFinite(value));
+  }
+
+  if (!recordId) {
+    generate();
   }
 
   onMounted(async () => {
-    if (!recordId) {
-      generateNpc();
-      return;
+    if (!dataStore.loaded) {
+      dataStore.init().catch(error => console.error('Failed to load monster data', error));
     }
+    contentStore.load().catch(error => console.error('Failed to load homebrew content', error));
+    if (!recordId) return;
     try {
       const saved = await contentStore.getById(recordId);
       if (!saved || saved.type !== 'npc') {
         errorMessage.value = 'Saved NPC not found.';
         return;
       }
-      name.value = saved.name;
       createdAt.value = saved.createdAt;
-      Object.assign(npc, saved.data);
+      Object.assign(draft, saved.data, { name: saved.name });
+      targetCr.value = saved.data.stats?.cr ?? '1';
+      if (saved.data.monsterLink) {
+        const { name, source } = saved.data.monsterLink;
+        monsterQuery.value = `${name} (${source})`;
+      }
     } catch (error) {
       console.error('Failed to load saved NPC', error);
       errorMessage.value = 'Could not load this NPC. Try again.';
@@ -265,8 +393,12 @@
 
   async function saveNpc() {
     errorMessage.value = '';
-    if (!name.value.trim()) {
+    if (!draft.name.trim()) {
       errorMessage.value = 'NPC name is required.';
+      return;
+    }
+    if (draft.stats && !statsAreValid(draft.stats)) {
+      errorMessage.value = 'Every quick stat needs a number.';
       return;
     }
     saving.value = true;
@@ -274,8 +406,8 @@
     const creation: SavedNpc = {
       id: recordId || uuidv4(),
       type: 'npc',
-      name: name.value.trim(),
-      data: { ...npc },
+      name: draft.name.trim(),
+      data: draftToNpcData(draft),
       createdAt: createdAt.value,
       updatedAt: now,
     };
@@ -386,8 +518,9 @@
     grid-column: 1 / -1;
   }
 
-  .field input,
-  .field textarea {
+  .field > input,
+  .field > textarea,
+  .field > select {
     box-sizing: border-box;
     width: 100%;
     min-height: 44px;
@@ -402,6 +535,74 @@
 
   .field textarea {
     resize: vertical;
+  }
+
+  .field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .lock input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+  }
+
+  .section-actions {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .section-actions .field {
+    min-width: 9rem;
+  }
+
+  .stats-grid,
+  .ability-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0.85rem;
+  }
+
+  .stats-grid {
+    margin-bottom: 0.85rem;
+  }
+
+  .ability-grid small {
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+
+  .link-row {
+    margin-bottom: 0.75rem;
+  }
+
+  .link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .hint {
+    margin: 0.5rem 0 0;
+    color: var(--color-muted);
+    font-size: 0.85rem;
   }
 
   .form-actions {

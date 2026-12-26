@@ -1,6 +1,9 @@
 <template>
   <div class="create-item">
-    <h2 class="page-title">Create Custom Item</h2>
+    <h2 class="page-title">{{ editingItem ? 'Edit Custom Item' : 'Create Custom Item' }}</h2>
+
+    <p v-if="loadError" class="msg msg--error">{{ loadError }}</p>
+    <p v-else-if="!ready" class="msg">Loading item…</p>
 
     <!-- Basic Info -->
     <div class="form-section">
@@ -151,36 +154,99 @@
         />
       </div>
 
-      <div v-if="formData.weapon" class="field-row">
-        <div class="field">
-          <label for="item-dmg1">Damage Dice</label>
-          <input
-            id="item-dmg1"
-            v-model="formData.dmg1"
-            type="text"
-            placeholder="e.g., 1d8"
-            class="field-input"
-          />
+      <template v-if="formData.weapon">
+        <div class="field-row">
+          <div class="field">
+            <label for="item-dmg1">Damage Dice</label>
+            <input
+              id="item-dmg1"
+              v-model="formData.dmg1"
+              type="text"
+              placeholder="e.g., 1d8"
+              class="field-input"
+            />
+          </div>
+          <div class="field">
+            <label for="item-dmg-type">Damage Type</label>
+            <select id="item-dmg-type" v-model="formData.dmgType" class="field-input">
+              <option value="">— Select —</option>
+              <option value="B">Bludgeoning</option>
+              <option value="P">Piercing</option>
+              <option value="S">Slashing</option>
+              <option value="F">Fire</option>
+              <option value="C">Cold</option>
+              <option value="L">Lightning</option>
+              <option value="T">Thunder</option>
+              <option value="I">Poison</option>
+              <option value="Y">Psychic</option>
+              <option value="R">Radiant</option>
+              <option value="N">Necrotic</option>
+              <option value="O">Force</option>
+            </select>
+          </div>
         </div>
-        <div class="field">
-          <label for="item-dmg-type">Damage Type</label>
-          <select id="item-dmg-type" v-model="formData.dmgType" class="field-input">
-            <option value="">— Select —</option>
-            <option value="B">Bludgeoning</option>
-            <option value="P">Piercing</option>
-            <option value="S">Slashing</option>
-            <option value="F">Fire</option>
-            <option value="C">Cold</option>
-            <option value="L">Lightning</option>
-            <option value="T">Thunder</option>
-            <option value="I">Poison</option>
-            <option value="Y">Psychic</option>
-            <option value="R">Radiant</option>
-            <option value="N">Necrotic</option>
-            <option value="O">Force</option>
-          </select>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="item-dmg2">Versatile Damage</label>
+            <input
+              id="item-dmg2"
+              v-model="formData.dmg2"
+              type="text"
+              placeholder="e.g., 1d10"
+              class="field-input"
+            />
+          </div>
+          <div class="field">
+            <label for="item-weapon-category">Weapon Category</label>
+            <select id="item-weapon-category" v-model="formData.weaponCategory" class="field-input">
+              <option value="">— Select —</option>
+              <option value="simple">Simple</option>
+              <option value="martial">Martial</option>
+            </select>
+          </div>
         </div>
-      </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="item-range">Range</label>
+            <input
+              id="item-range"
+              v-model="formData.range"
+              type="text"
+              placeholder="e.g., 80/320"
+              class="field-input"
+            />
+          </div>
+          <div class="field">
+            <label for="item-bonus-weapon">Magic Bonus</label>
+            <input
+              id="item-bonus-weapon"
+              v-model="formData.bonusWeapon"
+              type="text"
+              placeholder="e.g., +1"
+              class="field-input"
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Weapon Properties</label>
+          <div class="toggle-row">
+            <button
+              v-for="prop in WEAPON_PROPERTIES"
+              :key="prop.code"
+              type="button"
+              class="toggle-pill"
+              :class="{ 'toggle-pill--on': formData.properties.includes(prop.code) }"
+              :aria-pressed="formData.properties.includes(prop.code)"
+              @click="toggleProperty(prop.code)"
+            >
+              {{ prop.label }}
+            </button>
+          </div>
+        </div>
+      </template>
 
       <div v-if="formData.reqAttune" class="field">
         <label for="item-attune-by">Attunement requirement (optional)</label>
@@ -232,7 +298,9 @@
 
     <!-- Actions -->
     <div class="form-actions">
-      <button @click="submitForm" :disabled="!isFormValid" class="btn-primary">Save Item</button>
+      <button @click="submitForm" :disabled="!isFormValid || !ready" class="btn-primary">
+        {{ editingItem ? 'Save Changes' : 'Save Item' }}
+      </button>
       <button @click="$router.back()" class="btn-secondary">Cancel</button>
     </div>
 
@@ -242,14 +310,33 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed } from 'vue';
-  import { useRouter } from 'vue-router';
+  import { ref, computed, watch, onMounted } from 'vue';
+  import { useRouter, useRoute } from 'vue-router';
   import { useItemStore } from '../../stores/itemStore';
   import { v4 as uuidv4 } from 'uuid';
   import type { CustomItem } from '../../types';
 
+  const WEAPON_PROPERTIES = [
+    { code: 'F', label: 'Finesse' },
+    { code: 'V', label: 'Versatile' },
+    { code: '2H', label: 'Two-Handed' },
+    { code: 'L', label: 'Light' },
+    { code: 'H', label: 'Heavy' },
+    { code: 'R', label: 'Reach' },
+    { code: 'T', label: 'Thrown' },
+    { code: 'A', label: 'Ammunition' },
+    { code: 'LD', label: 'Loading' },
+    { code: 'S', label: 'Special' },
+  ];
+
   const router = useRouter();
+  const route = useRoute();
   const itemStore = useItemStore();
+
+  // Set when editing an existing item (route /items/:id/edit)
+  const editingItem = ref<CustomItem | null>(null);
+  const ready = ref(typeof route.params.id !== 'string');
+  const loadError = ref('');
 
   const formData = ref({
     name: '',
@@ -265,10 +352,81 @@
     reqAttuneBy: '',
     ac: '' as string,
     dmg1: '' as string,
+    dmg2: '' as string,
     dmgType: '' as string,
+    weaponCategory: '' as string,
+    range: '' as string,
+    bonusWeapon: '' as string,
+    properties: [] as string[],
     charges: undefined as number | undefined,
     recharge: '' as string,
     entries: [''] as string[],
+  });
+
+  // Keep the Weapon/Armor flags in step with the chosen type
+  watch(
+    () => formData.value.type,
+    type => {
+      if (type === 'M' || type === 'R') formData.value.weapon = true;
+      if (type === 'S') formData.value.armor = true;
+    }
+  );
+
+  function formFromItem(item: CustomItem) {
+    const reqAttune = item.reqAttune;
+    formData.value = {
+      name: item.name,
+      source: item.source,
+      type: item.type ?? '',
+      rarity: item.rarity ?? '',
+      valueGp: item.value !== undefined ? item.value / 100 : undefined,
+      weight: item.weight,
+      armor: !!item.armor,
+      weapon: !!item.weapon,
+      wondrous: !!item.wondrous,
+      reqAttune: !!reqAttune,
+      reqAttuneBy: typeof reqAttune === 'string' ? reqAttune : '',
+      ac: item.ac !== undefined ? String(item.ac) : '',
+      dmg1: item.dmg1 ?? '',
+      dmg2: item.dmg2 ?? '',
+      dmgType: item.dmgType ?? '',
+      weaponCategory: item.weaponCategory ?? '',
+      range: typeof item.range === 'string' ? item.range : '',
+      bonusWeapon: item.bonusWeapon ?? '',
+      properties: [...(item.property ?? [])],
+      charges: item.charges,
+      recharge: item.recharge ?? '',
+      entries: item.entries?.some(e => typeof e === 'string')
+        ? item.entries.filter((e): e is string => typeof e === 'string')
+        : [''],
+    };
+  }
+
+  function toggleProperty(code: string) {
+    const props = formData.value.properties;
+    const idx = props.indexOf(code);
+    if (idx === -1) props.push(code);
+    else props.splice(idx, 1);
+  }
+
+  onMounted(async () => {
+    const id = route.params.id;
+    if (typeof id !== 'string') {
+      ready.value = true;
+      return;
+    }
+    try {
+      const item = await itemStore.getCustomItemById(id);
+      if (!item) {
+        loadError.value = 'That item could not be found.';
+        return;
+      }
+      editingItem.value = item;
+      formFromItem(item);
+      ready.value = true;
+    } catch {
+      loadError.value = 'Failed to load item.';
+    }
   });
 
   const errorMessage = ref('');
@@ -294,40 +452,52 @@
     }
 
     try {
-      const entries = formData.value.entries.map(e => e.trim()).filter(e => e.length > 0);
+      const data = formData.value;
+      const entries = data.entries.map(e => e.trim()).filter(e => e.length > 0);
 
       // Attunement: string requirement takes priority over plain boolean
-      const reqAttune = formData.value.reqAttune
-        ? formData.value.reqAttuneBy.trim() || true
-        : undefined;
+      const reqAttune = data.reqAttune ? data.reqAttuneBy.trim() || true : undefined;
 
-      const newItem: CustomItem = {
-        id: uuidv4(),
-        name: formData.value.name.trim(),
-        source: formData.value.source.trim() || 'Custom',
-        ...(formData.value.type && { type: formData.value.type as any }),
-        ...(formData.value.rarity && { rarity: formData.value.rarity }),
+      // Spread the original item when editing so fields the form doesn't manage
+      // (page, images, otherSources, etc.) are kept. Managed fields are set explicitly
+      // so cleared inputs are removed.
+      const base = editingItem.value;
+      const item: CustomItem = {
+        ...base,
+        id: base?.id ?? uuidv4(),
+        name: data.name.trim(),
+        source: data.source.trim() || 'Custom',
+        type: (data.type || undefined) as CustomItem['type'],
+        rarity: data.rarity || undefined,
         // Value stored in copper pieces to match 5etools format (1 gp = 100 cp)
-        ...(formData.value.valueGp !== undefined && {
-          value: Math.round(formData.value.valueGp * 100),
-        }),
-        ...(formData.value.weight !== undefined && { weight: formData.value.weight }),
-        ...(formData.value.armor && { armor: true }),
-        ...(formData.value.weapon && { weapon: true }),
-        ...(formData.value.wondrous && { wondrous: true }),
-        ...(formData.value.ac && { ac: formData.value.ac }),
-        ...(formData.value.dmg1 && { dmg1: formData.value.dmg1 }),
-        ...(formData.value.dmgType && { dmgType: formData.value.dmgType }),
-        ...(reqAttune !== undefined && { reqAttune }),
-        ...(formData.value.charges !== undefined && { charges: formData.value.charges }),
-        ...(formData.value.recharge && { recharge: formData.value.recharge }),
-        ...(entries.length > 0 && { entries }),
-        createdAt: Date.now(),
+        value: data.valueGp !== undefined ? Math.round(data.valueGp * 100) : undefined,
+        weight: data.weight,
+        armor: data.armor || undefined,
+        weapon: data.weapon || undefined,
+        wondrous: data.wondrous || undefined,
+        ac: data.armor && data.ac ? data.ac : undefined,
+        dmg1: data.weapon && data.dmg1 ? data.dmg1 : undefined,
+        dmg2: data.weapon && data.dmg2 ? data.dmg2 : undefined,
+        dmgType: data.weapon && data.dmgType ? data.dmgType : undefined,
+        weaponCategory: data.weapon && data.weaponCategory ? data.weaponCategory : undefined,
+        range: data.weapon && data.range ? data.range : undefined,
+        bonusWeapon: data.weapon && data.bonusWeapon ? data.bonusWeapon : undefined,
+        property: data.weapon && data.properties.length > 0 ? [...data.properties] : undefined,
+        reqAttune,
+        charges: data.charges,
+        recharge: data.recharge || undefined,
+        entries: entries.length > 0 ? entries : undefined,
+        createdAt: base?.createdAt ?? Date.now(),
         updatedAt: Date.now(),
       };
 
-      await itemStore.addCustomItem(newItem);
-      successMessage.value = 'Item created!';
+      if (base) {
+        await itemStore.updateCustomItem(item);
+        successMessage.value = 'Item updated!';
+      } else {
+        await itemStore.addCustomItem(item);
+        successMessage.value = 'Item created!';
+      }
 
       setTimeout(() => {
         router.push('/items');
