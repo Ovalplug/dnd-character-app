@@ -310,11 +310,15 @@
   }
 
   function formatValue(cp: number) {
-    if (cp === 0) return '0 cp';
-    if (cp % 1000 === 0 && cp >= 1000) return `${(cp / 1000).toLocaleString()} pp`;
-    if (cp % 100 === 0 && cp >= 100) return `${(cp / 100).toLocaleString()} gp`;
-    if (cp % 10 === 0 && cp >= 10) return `${(cp / 10).toLocaleString()} sp`;
-    return `${cp.toLocaleString()} cp`;
+    const gold = `${(cp / 100).toLocaleString()} gp`;
+
+    if (cp === 0) return gold;
+    if (cp % 1000 === 0 && cp >= 1000) {
+      return `${gold} (${(cp / 1000).toLocaleString()} pp)`;
+    }
+    if (cp % 10 === 0) return `${gold} (${(cp / 10).toLocaleString()} sp)`;
+    if (Number.isInteger(cp)) return `${gold} (${cp.toLocaleString()} cp)`;
+    return gold;
   }
 </script>
 

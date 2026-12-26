@@ -17641,7 +17641,7 @@
       },
       {
         "name": "Potion of Greater Healing",
-        "value": 40000,
+        "value": 20000,
         "source": "DMG",
         "page": 187,
         "srd": true,
@@ -17697,7 +17697,7 @@
       },
       {
         "name": "Potion of Heroism",
-        "value": 400000,
+        "value": 20000,
         "source": "DMG",
         "page": 188,
         "srd": true,
@@ -17968,7 +17968,7 @@
       },
       {
         "name": "Potion of Superior Healing",
-        "value": 400000,
+        "value": 50000,
         "source": "DMG",
         "page": 187,
         "srd": true,
@@ -18015,7 +18015,7 @@
       },
       {
         "name": "Potion of Vitality",
-        "value": 4000000,
+        "value": 120000,
         "source": "DMG",
         "page": 188,
         "basicRules": true,
@@ -37655,7 +37655,7 @@
       },
       {
         "name": "Potion of Greater Healing",
-        "value": 40000,
+        "value": 20000,
         "source": "DMG24",
         "page": 288,
         "srd52": true,
@@ -37726,7 +37726,7 @@
       },
       {
         "name": "Potion of Heroism",
-        "value": 400000,
+        "value": 20000,
         "source": "DMG24",
         "page": 288,
         "srd52": true,
@@ -38020,7 +38020,7 @@
       },
       {
         "name": "Potion of Superior Healing",
-        "value": 400000,
+        "value": 50000,
         "source": "DMG24",
         "page": 288,
         "srd52": true,
@@ -38067,7 +38067,7 @@
       },
       {
         "name": "Potion of Vitality",
-        "value": 4000000,
+        "value": 120000,
         "source": "DMG24",
         "page": 289,
         "srd52": true,
