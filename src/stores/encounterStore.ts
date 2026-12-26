@@ -9,6 +9,25 @@ import {
 } from '../database/db';
 import type { EncounterCreature, Monster } from '../types';
 
+/** Fresh combatants ready for the encounter runner. */
+export function toEncounterCreatures(monster: Monster, howMany: number): EncounterCreature[] {
+  const monsterHp =
+    typeof monster.hp === 'number'
+      ? monster.hp
+      : typeof monster.hp === 'object' && monster.hp.average
+      ? monster.hp.average
+      : 0;
+  return Array.from({ length: howMany }, (_, i) => ({
+    ...structuredClone(JSON.parse(JSON.stringify(monster))),
+    initiative: 0,
+    currentHp: monsterHp,
+    maxHp: monsterHp,
+    conditions: [],
+    tempHp: 0,
+    useName: howMany > 1 ? `${monster.name} ${i + 1}` : monster.name, //only do this if howMany > 1, otherwise just use monster.name
+  }));
+}
+
 export const useEncounterStore = defineStore('encounter', {
   state: () => ({
     loaded: false,
@@ -39,25 +58,7 @@ export const useEncounterStore = defineStore('encounter', {
     async addMonsterToEncounter(encounterId: string, monster: Monster, howMany: number) {
       const encounter = await getEncounter(encounterId);
       if (encounter) {
-        for (let i = 0; i < howMany; i++) {
-          const monsterHp =
-            typeof monster.hp === 'number'
-              ? monster.hp
-              : typeof monster.hp === 'object' && monster.hp.average
-              ? monster.hp.average
-              : 0;
-          const encounterMonster: EncounterCreature = {
-            ...structuredClone(JSON.parse(JSON.stringify(monster))),
-            initiative: 0,
-            currentHp: monsterHp,
-            maxHp: monsterHp,
-            conditions: [],
-            tempHp: 0,
-            useName: howMany > 1 ? `${monster.name} ${i + 1}` : monster.name, //only do this if howMany > 1, otherwise just use monster.name
-          };
-          encounter.monsters.push(encounterMonster);
-        }
-
+        encounter.monsters.push(...toEncounterCreatures(monster, howMany));
         await updateEncounter(encounter);
         await this.loadEncounters();
       }

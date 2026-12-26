@@ -15,6 +15,7 @@ export const useCreatedContentStore = defineStore('createdContent', {
   getters: {
     monsters: state => state.creations.filter(creation => creation.type === 'monster'),
     npcs: state => state.creations.filter(creation => creation.type === 'npc'),
+    dungeons: state => state.creations.filter(creation => creation.type === 'dungeon'),
   },
   actions: {
     async load() {

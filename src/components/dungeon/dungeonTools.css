@@ -1,0 +1,197 @@
+/* Shared layout for the encounter, trap, treasure, room and dungeon tools. */
+.dg-page {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.75rem 0 3rem;
+}
+
+.dg-header h1 {
+  margin: 0;
+  color: var(--color-primary);
+}
+
+.dg-header p {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+.dg-panel {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.dg-panel h2,
+.dg-panel h3 {
+  margin: 0;
+  color: var(--color-primary);
+}
+
+.dg-section {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+.dg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dg-row--between {
+  justify-content: space-between;
+}
+
+.dg-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.6rem;
+}
+
+.dg-field {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.dg-field > span {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.dg-field input,
+.dg-field select,
+.dg-field textarea,
+.dg-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.dg-field textarea {
+  resize: vertical;
+}
+
+.dg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dg-btn--primary {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.dg-btn--danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.dg-btn--active {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.dg-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.dg-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.dg-muted {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.dg-error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.dg-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+
+.dg-badge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}

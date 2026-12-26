@@ -26,6 +26,11 @@ import ItemsView from '../components/items/ItemsView.vue';
 import EncounterSetupView from '../components/encounterSimulator/EncounterSetupView.vue';
 import MonsterCreator from '../components/creation/MonsterCreator.vue';
 import NpcGenerator from '../components/creation/NpcGenerator.vue';
+import DungeonCreator from '../components/dungeon/DungeonCreator.vue';
+import EncounterGenerator from '../components/dungeon/EncounterGenerator.vue';
+import RoomGenerator from '../components/dungeon/RoomGenerator.vue';
+import TrapGenerator from '../components/dungeon/TrapGenerator.vue';
+import TreasureGenerator from '../components/dungeon/TreasureGenerator.vue';
 import { useDataStore } from '../stores/dataStore';
 
 const routes: Array<RouteRecordRaw> = [
@@ -46,6 +51,11 @@ const routes: Array<RouteRecordRaw> = [
   { path: '/create/randomCreate', name: 'randomCreate', component: RandomCreation },
   { path: '/create/monsterCreate/:id?', name: 'monsterCreate', component: MonsterCreator },
   { path: '/create/npc/:id?', name: 'npcCreate', component: NpcGenerator },
+  { path: '/create/dungeon/:id?', name: 'dungeonCreate', component: DungeonCreator },
+  { path: '/create/encounter-generator', name: 'encounterGenerate', component: EncounterGenerator },
+  { path: '/create/room', name: 'roomGenerate', component: RoomGenerator },
+  { path: '/create/trap', name: 'trapGenerate', component: TrapGenerator },
+  { path: '/create/treasure', name: 'treasureGenerate', component: TreasureGenerator },
   { path: '/create/spellCreate', name: 'spellCreate', component: PlaceHolder },
   { path: '/create/encounter', name: 'encounterCreate', component: EncounterCreation },
   { path: '/create/spellbook', name: 'spellbookCreate', component: CreateSpellbook },

@@ -1024,7 +1024,139 @@ export type SavedNpc = SavedCreationBase & {
   data: GeneratedNpc;
 };
 
-export type SavedCreation = SavedMonster | SavedNpc;
+export type SavedDungeon = SavedCreationBase & {
+  type: 'dungeon';
+  data: Dungeon;
+};
+
+export type SavedCreation = SavedMonster | SavedNpc | SavedDungeon;
+
+// encounter, trap, treasure and dungeon generator stuff
+export type PartyProfile = { level: number; size: number };
+
+export type EncounterDifficulty = 'low' | 'moderate' | 'high' | 'deadly';
+
+export type PlannedMonster = {
+  name: string;
+  source: string;
+  cr: string;
+  count: number;
+  locked?: boolean;
+};
+
+export type PlannedEncounter = { monsters: PlannedMonster[]; tactics: string };
+
+export type TrapSeverity = 'setback' | 'dangerous' | 'deadly';
+
+export type DungeonTrap = {
+  name: string;
+  severity: TrapSeverity;
+  trigger: string;
+  effect: string;
+  detection: string;
+  countermeasure: string;
+  detectDc: number;
+  disableDc: number;
+  saveDc: number;
+  saveAbility: SavingThrow;
+  damage: string;
+  damageType: string;
+};
+
+export type TreasureSize = 'pouch' | 'cache' | 'hoard';
+
+export type CoinKind = 'cp' | 'sp' | 'gp' | 'pp';
+
+export type TreasureItem = { name: string; source: string; rarity: string };
+
+export type DungeonTreasure = {
+  container: string;
+  coins: Record<CoinKind, number>;
+  valuables: string;
+  items: TreasureItem[];
+};
+
+export type AreaContent = {
+  encounter?: PlannedEncounter;
+  trap?: DungeonTrap;
+  treasure?: DungeonTreasure;
+};
+
+export type RoomRole = 'entrance' | 'boss' | 'normal';
+
+export type DungeonRoom = AreaContent & {
+  id: string;
+  number: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  role: RoomRole;
+  name: string;
+  purpose: string;
+  description: string;
+  features: string;
+  notes: string;
+  locked: boolean;
+};
+
+export type DoorKind =
+  | 'open'
+  | 'wooden'
+  | 'iron'
+  | 'stone'
+  | 'portcullis'
+  | 'locked'
+  | 'stuck'
+  | 'secret';
+
+export type DungeonCorridor = AreaContent & {
+  id: string;
+  from: string;
+  to: string;
+  cells: [number, number][];
+  door: DoorKind;
+  description: string;
+  notes: string;
+  locked: boolean;
+};
+
+export type DungeonLength = 'small' | 'medium' | 'large';
+
+export type ContentDensity = 'none' | 'low' | 'normal' | 'high';
+
+export type DungeonOptions = {
+  /** A theme id, or 'random'. */
+  theme: string;
+  /** Empty means the theme picks. */
+  creatureTypes: string[];
+  partyLevel: number;
+  partySize: number;
+  length: DungeonLength;
+  difficulty: EncounterDifficulty | 'mixed';
+  encounters: ContentDensity;
+  traps: ContentDensity;
+  treasure: ContentDensity;
+};
+
+export type DungeonOverview = {
+  hook: string;
+  history: string;
+  atmosphere: string;
+  wandering: PlannedEncounter[];
+  locked: boolean;
+};
+
+export type Dungeon = {
+  name: string;
+  theme: string;
+  options: DungeonOptions;
+  width: number;
+  height: number;
+  overview: DungeonOverview;
+  rooms: DungeonRoom[];
+  corridors: DungeonCorridor[];
+};
 
 // ============================================================================
 // ENCOUNTER SIMULATOR TYPES (Re-exported from emulatorTyping.ts)

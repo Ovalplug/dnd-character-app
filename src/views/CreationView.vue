@@ -22,6 +22,10 @@
         <span class="summary-value">{{ contentStore.npcs.length }}</span>
         <span class="summary-label">Saved NPCs</span>
       </div>
+      <div class="summary-card">
+        <span class="summary-value">{{ contentStore.dungeons.length }}</span>
+        <span class="summary-label">Saved dungeons</span>
+      </div>
       <router-link class="summary-card summary-card--link" to="/characters">
         <span class="summary-value">Characters</span>
         <span class="summary-label">Open character list</span>
@@ -69,7 +73,7 @@
         <div>
           <p class="eyebrow">Stored on this device</p>
           <h2>Homebrew library</h2>
-          <p>Your custom monsters and generated NPCs, ready to revisit or update.</p>
+          <p>Your custom monsters, NPCs and dungeons, ready to revisit or update.</p>
         </div>
         <span class="library-count">{{ contentStore.creations.length }} saved</span>
       </div>
@@ -77,17 +81,17 @@
       <div v-if="!contentStore.creations.length" class="empty-state">
         <span class="empty-icon" aria-hidden="true">✦</span>
         <strong>Your library is waiting</strong>
-        <p>Create a monster or generate an NPC to start building your campaign cast.</p>
+        <p>Create a monster, NPC or dungeon to start building your campaign.</p>
       </div>
       <div v-else class="saved-list">
         <article v-for="creation in contentStore.creations" :key="creation.id" class="saved-card">
           <div class="saved-card__icon" aria-hidden="true">
-            {{ creation.type === 'monster' ? '🐉' : '🧑‍🌾' }}
+            {{ LIBRARY_TYPES[creation.type].icon }}
           </div>
           <div class="saved-card__body">
             <div class="saved-card__title-row">
               <h3>{{ creation.name }}</h3>
-              <span class="content-tag">{{ creation.type === 'monster' ? 'Monster' : 'NPC' }}</span>
+              <span class="content-tag">{{ LIBRARY_TYPES[creation.type].label }}</span>
             </div>
             <p v-if="creation.type === 'monster'">
               {{
@@ -104,9 +108,14 @@
               }}
               HP
             </p>
-            <p v-else>
+            <p v-else-if="creation.type === 'npc'">
               {{ creation.data.ancestry }} · {{ creation.data.role }} ·
               {{ creation.data.alignment }}
+            </p>
+            <p v-else>
+              {{ creation.data.rooms.length }} rooms · level
+              {{ creation.data.options.partyLevel }} party of
+              {{ creation.data.options.partySize }}
             </p>
           </div>
           <div class="saved-card__actions">
@@ -146,6 +155,15 @@
     requiresData?: boolean;
   };
   type ToolGroup = { name: string; description: string; tools: Tool[] };
+
+  const LIBRARY_TYPES: Record<
+    SavedCreation['type'],
+    { label: string; icon: string; path: string }
+  > = {
+    monster: { label: 'Monster', icon: '🐉', path: '/create/monsterCreate' },
+    npc: { label: 'NPC', icon: '🧑‍🌾', path: '/create/npc' },
+    dungeon: { label: 'Dungeon', icon: '🏰', path: '/create/dungeon' },
+  };
 
   const router = useRouter();
   const dataStore = useDataStore();
@@ -232,6 +250,42 @@
       ],
     },
     {
+      name: 'Dungeons',
+      description: 'Generate a whole dungeon, or just the piece you need.',
+      tools: [
+        {
+          title: 'Dungeon creator',
+          description: 'Map, rooms, monsters, traps and treasure in one place.',
+          icon: '🏰',
+          path: '/create/dungeon',
+        },
+        {
+          title: 'Encounter generator',
+          description: 'Build a fight sized to your party.',
+          icon: '⚔️',
+          path: '/create/encounter-generator',
+        },
+        {
+          title: 'Room generator',
+          description: 'Name and describe a room for any dungeon type.',
+          icon: '🚪',
+          path: '/create/room',
+        },
+        {
+          title: 'Trap generator',
+          description: 'Roll a trap scaled to party level.',
+          icon: '🪤',
+          path: '/create/trap',
+        },
+        {
+          title: 'Treasure generator',
+          description: 'Roll coins, valuables and magic items.',
+          icon: '💰',
+          path: '/create/treasure',
+        },
+      ],
+    },
+    {
       name: 'Gear & magic',
       description: 'Keep equipment, spellbooks, and references organized.',
       tools: [
@@ -305,7 +359,7 @@
   }
 
   function editCreation(id: string, type: SavedCreation['type']) {
-    router.push(type === 'monster' ? `/create/monsterCreate/${id}` : `/create/npc/${id}`);
+    router.push(`${LIBRARY_TYPES[type].path}/${id}`);
   }
 
   async function removeCreation(id: string, name: string) {
@@ -401,7 +455,7 @@
 
   .summary-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.75rem;
   }
 
