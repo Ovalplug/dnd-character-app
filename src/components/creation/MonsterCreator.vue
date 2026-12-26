@@ -61,6 +61,15 @@
       </section>
 
       <section class="form-section">
+        <h2>Lore</h2>
+        <label class="field">
+          <span>Lore text</span>
+          <textarea v-model="form.lore" rows="6" />
+        </label>
+        <p class="hint">Separate paragraphs with a blank line. Shown on the monster's Lore tab.</p>
+      </section>
+
+      <section class="form-section">
         <h2>Challenge &amp; armor</h2>
         <div class="field-grid">
           <label class="field">
@@ -400,14 +409,26 @@
               <span>Slots</span>
               <input v-model.number="level.slots" type="number" min="0" max="9" />
             </label>
-            <label class="field">
-              <span>Spells (comma separated)</span>
-              <input
-                v-model="level.spells"
-                maxlength="400"
-                :placeholder="index === 0 ? 'Fire Bolt, Mage Hand' : 'Magic Missile, Shield'"
-              />
-            </label>
+            <div class="spell-picker">
+              <span class="spell-picker__label">Spells</span>
+              <div class="spell-chips">
+                <span
+                  v-for="name in selectedSpells(index)"
+                  :key="name"
+                  class="rl-tag rl-tag--primary"
+                >
+                  {{ name }}
+                </span>
+                <span v-if="selectedSpells(index).length === 0" class="hint">None chosen.</span>
+              </div>
+              <button
+                class="button button--secondary"
+                type="button"
+                @click="openSpellPicker(index)"
+              >
+                Choose spells
+              </button>
+            </div>
           </div>
         </template>
       </section>
@@ -415,7 +436,7 @@
       <section class="form-section">
         <h2>Preview</h2>
         <div class="preview">
-          <SingleMonster :monster="preview" :spells="[]" :hideFluff="true" />
+          <SingleMonster :monster="preview" :spells="dataStore.spells" :hideFluff="true" />
         </div>
       </section>
 
@@ -453,6 +474,40 @@
         </div>
       </div>
     </div>
+
+    <PopOut v-if="spellPicker !== null" :title="spellPickerTitle" @close="closeSpellPicker">
+      <div class="picker">
+        <p v-if="!dataStore.loaded" class="hint">Loading spell list…</p>
+        <template v-else>
+          <label class="field">
+            <span>Search</span>
+            <input v-model.trim="spellSearch" type="search" placeholder="Search by name" />
+          </label>
+          <p class="hint">
+            {{ pickerSelection.length }} selected. Spells are filtered to this level.
+          </p>
+          <div class="picker-list">
+            <label v-for="name in pickerOptions" :key="name" class="check picker-item">
+              <input
+                type="checkbox"
+                :checked="pickerSelection.includes(name)"
+                @change="toggleSpell(name)"
+              />
+              <span>{{ name }}</span>
+            </label>
+            <p v-if="pickerOptions.length === 0" class="hint">No spells match.</p>
+          </div>
+        </template>
+        <div class="form-actions">
+          <button class="button button--primary" type="button" @click="confirmSpellPicker">
+            Done
+          </button>
+          <button class="button button--secondary" type="button" @click="closeSpellPicker">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </PopOut>
   </div>
 </template>
 
@@ -461,9 +516,11 @@
   import { useRoute, useRouter } from 'vue-router';
   import { v4 as uuidv4 } from 'uuid';
   import SingleMonster from '../resources/SingleMonster.vue';
+  import PopOut from '../PopOut.vue';
   import { useCreatedContentStore } from '../../stores/createdContentStore';
+  import { useDataStore } from '../../stores/dataStore';
   import { CR_TO_XP, SKILL_PRETTY } from '../../constants';
-  import type { SavedMonster, SkillChoice } from '../../types';
+  import type { SavedMonster, SkillChoice, Spell } from '../../types';
   import type { AbilityKey, FeatureSection, MonsterForm, SpeedKey } from './monsterBuilder';
   import {
     ABILITY_KEYS,
@@ -493,6 +550,10 @@
   const route = useRoute();
   const router = useRouter();
   const contentStore = useCreatedContentStore();
+  const dataStore = useDataStore();
+  if (!dataStore.loaded) {
+    dataStore.init().catch(error => console.error('Failed to load spell data', error));
+  }
   const recordId = typeof route.params.id === 'string' ? route.params.id : undefined;
   const isEditing = computed(() => !!recordId);
   const saving = ref(false);
@@ -579,6 +640,63 @@
 
   function removeMultiattack(index: number) {
     form.multiattack.splice(index, 1);
+  }
+
+  const spellPicker = ref<number | null>(null);
+  const spellSearch = ref('');
+  const pickerSelection = ref<string[]>([]);
+
+  const parseSpellList = (text: string) =>
+    text
+      .split(',')
+      .map(name => name.trim())
+      .filter(Boolean);
+
+  const selectedSpells = (level: number) =>
+    parseSpellList(form.spellcasting.levels[level]?.spells ?? '');
+
+  const spellPickerTitle = computed(() => {
+    const level = spellPicker.value;
+    if (level === null) return '';
+    return level === 0 ? 'Cantrips' : `Level ${level} spells`;
+  });
+
+  // Unique spell names for the picker's row level, sorted and filtered by search text.
+  const pickerOptions = computed(() => {
+    const level = spellPicker.value;
+    if (level === null) return [];
+    const query = spellSearch.value.toLowerCase();
+    const names = new Set<string>();
+    for (const spell of dataStore.filteredSpells as Spell[]) {
+      if (spell.level !== level) continue;
+      if (query && !spell.name.toLowerCase().includes(query)) continue;
+      names.add(spell.name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  });
+
+  function openSpellPicker(level: number) {
+    spellPicker.value = level;
+    spellSearch.value = '';
+    pickerSelection.value = selectedSpells(level);
+  }
+
+  function toggleSpell(name: string) {
+    const current = pickerSelection.value;
+    pickerSelection.value = current.includes(name)
+      ? current.filter(item => item !== name)
+      : [...current, name];
+  }
+
+  function confirmSpellPicker() {
+    const row =
+      spellPicker.value === null ? undefined : form.spellcasting.levels[spellPicker.value];
+    if (row) row.spells = pickerSelection.value.join(', ');
+    closeSpellPicker();
+  }
+
+  function closeSpellPicker() {
+    spellPicker.value = null;
   }
 
   onMounted(async () => {
@@ -917,6 +1035,47 @@
 
   .spell-row--cantrips .spell-row__label {
     color: var(--color-muted);
+  }
+
+  .spell-picker {
+    display: grid;
+    gap: 0.4rem;
+    align-content: start;
+  }
+
+  .spell-picker__label {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+  }
+
+  .spell-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .picker {
+    display: grid;
+    gap: 0.75rem;
+    width: min(420px, 100%);
+  }
+
+  .picker-list {
+    display: grid;
+    gap: 0.25rem;
+    max-height: 50vh;
+    overflow-y: auto;
+    padding: 0.25rem;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  .picker-item {
+    min-height: 44px;
+    padding: 0.4rem 0.6rem;
+    border-radius: 8px;
   }
 
   .modal {

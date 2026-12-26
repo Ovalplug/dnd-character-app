@@ -173,6 +173,7 @@ export type MonsterForm = {
   multiattack: MultiattackRow[];
   spellcasting: SpellcastingForm;
   legendaryActionCount: number;
+  lore: string;
 };
 
 type MonsterEntryItem = EntryItem & { doesAttacks?: Array<{ name?: string; number?: number }> };
@@ -273,6 +274,7 @@ export function createDefaultMonsterForm(): MonsterForm {
     multiattack: [],
     spellcasting: createSpellcastingForm(),
     legendaryActionCount: 0,
+    lore: '',
   };
 }
 
@@ -428,6 +430,10 @@ export function buildMonster(form: MonsterForm): Monster {
   };
   const senses = optionalList(form.senses);
   const spellcasting = buildSpellcasting(form, profBonus);
+  const lore = form.lore
+    .split(/\n\s*\n/)
+    .map(paragraph => paragraph.trim())
+    .filter(Boolean);
 
   return {
     name: form.name.trim() || 'Untitled creature',
@@ -462,6 +468,7 @@ export function buildMonster(form: MonsterForm): Monster {
     ...(sectionEntries('reaction').length ? { reaction: sectionEntries('reaction') } : {}),
     ...(spellcasting ? { spellcasting: [spellcasting] } : {}),
     ...(legendary.length ? { legendary } : {}),
+    ...(lore.length ? { lore } : {}),
   };
 }
 
@@ -675,6 +682,7 @@ export function monsterToForm(monster: Monster): MonsterForm {
   }
 
   return {
+    lore: (monster.lore ?? []).map(entryText).join('\n\n'),
     name: monster.name,
     creatureType: typeof type === 'string' ? type : type.type,
     typeTags: typeof type === 'object' ? (type.tags ?? []).join(', ') : '',

@@ -290,5 +290,6 @@ export function generateMonsterForm(
     multiattack,
     spellcasting: { enabled: usesSpells, ability: spellAbility, levels },
     legendaryActionCount,
+    lore: '',
   };
 }

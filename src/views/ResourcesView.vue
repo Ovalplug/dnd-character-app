@@ -61,7 +61,7 @@
       <AllItems v-if="show_items" :items="mergedItems" />
       <AllMonsters
         v-if="show_monsters"
-        :monsters="dataStore.monsters"
+        :monsters="mergedMonsters"
         :monsterFluff="dataStore.monsterFluff"
         :spells="dataStore.spells"
       />
@@ -94,11 +94,19 @@
   import AllMonsters from '../components/resources/AllMonsters.vue';
   import AllRules from '../components/resources/AllRules.vue';
   import { useItemStore } from '../stores/itemStore';
+  import { useCreatedContentStore } from '../stores/createdContentStore';
 
   const dataStore = useDataStore();
   const itemStore = useItemStore();
+  const createdContentStore = useCreatedContentStore();
 
   const mergedItems = computed(() => [...dataStore.filteredItems, ...itemStore.customItems]);
+  const mergedMonsters = computed(() => [
+    ...dataStore.monsters,
+    ...createdContentStore.monsters.flatMap(creation =>
+      creation.type === 'monster' ? [creation.data] : []
+    ),
+  ]);
 
   const show_rawDatasets = ref(false);
   const show_feats = ref(false);
@@ -152,6 +160,7 @@
       }
     }
     await itemStore.loadCustomItems();
+    await createdContentStore.load();
   });
 
   function showNoData() {

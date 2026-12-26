@@ -221,8 +221,8 @@
     <div>
       <ul class="resource-list">
         <div
-          v-for="monster in sortedMonsters"
-          :key="`${monster.name}-${monster.source}`"
+          v-for="(monster, index) in sortedMonsters"
+          :key="`${index}-${monster.source}-${monster.name}`"
           @click="selectMonster(monster)"
           class="rl-item"
           tabindex="0"
@@ -397,6 +397,9 @@
   }
 
   function getMonsterFluff(monster: Monster): MonsterFluff | undefined {
+    if (monster.lore) {
+      return { name: monster.name, source: monster.source, entries: monster.lore };
+    }
     return props.monsterFluff.find(
       fluff => fluff.name === monster.name && fluff.source === monster.source
     );

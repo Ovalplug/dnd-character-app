@@ -739,6 +739,8 @@ export type Monster = {
   legendary?: Entries;
   lairActions?: Entries;
   regionalEffects?: Entries;
+  /** Homebrew-only lore shown on the Lore tab. */
+  lore?: Entries;
   legendaryGroup?: { name: string; source: string };
   traitTags?: string[];
   actionTags?: string[];

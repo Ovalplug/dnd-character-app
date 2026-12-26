@@ -68,6 +68,16 @@ describe('monsterBuilder', () => {
     expect(reopened.action).toEqual(original.action);
   });
 
+  it('keeps lore paragraphs through buildMonster and monsterToForm', () => {
+    const form = createDefaultMonsterForm();
+    form.name = 'Lore Keeper';
+    form.lore = 'First paragraph.\n\nSecond paragraph.';
+    const built = buildMonster(form);
+
+    expect(built.lore).toEqual(['First paragraph.', 'Second paragraph.']);
+    expect(monsterToForm(built).lore).toBe('First paragraph.\n\nSecond paragraph.');
+  });
+
   it('rejects a multiattack row that points at a missing attack', () => {
     const form = createDefaultMonsterForm();
     form.name = 'Test Brute';
