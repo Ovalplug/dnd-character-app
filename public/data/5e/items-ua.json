@@ -410,6 +410,7 @@
     "items": [
       {
         "name": "Hacking Tools",
+        "value": 10000,
         "type": "T",
         "age": "Modern",
         "source": "UAMM",
@@ -427,6 +428,7 @@
     "items": [
       {
         "name": "Absorbing Tattoo",
+        "value": 4000000,
         "source": "UASMT",
         "page": 8,
         "rarity": "very rare",
@@ -472,6 +474,7 @@
       },
       {
         "name": "Barrier Tattoo (Rare)",
+        "value": 400000,
         "source": "UASMT",
         "page": 9,
         "rarity": "rare",
@@ -492,6 +495,7 @@
       },
       {
         "name": "Barrier Tattoo (Uncommon)",
+        "value": 40000,
         "source": "UASMT",
         "page": 9,
         "rarity": "uncommon",
@@ -512,6 +516,7 @@
       },
       {
         "name": "Barrier Tattoo (Very Rare)",
+        "value": 4000000,
         "source": "UASMT",
         "page": 9,
         "rarity": "very rare",
@@ -532,6 +537,7 @@
       },
       {
         "name": "Blood Fury Tattoo",
+        "value": 20000000,
         "source": "UASMT",
         "page": 10,
         "rarity": "legendary",
@@ -560,6 +566,7 @@
       },
       {
         "name": "Coiling Grasp Tattoo",
+        "value": 40000,
         "source": "UASMT",
         "page": 9,
         "rarity": "uncommon",
@@ -580,6 +587,7 @@
       },
       {
         "name": "Eldritch Claw Tattoo",
+        "value": 40000,
         "source": "UASMT",
         "page": 9,
         "rarity": "uncommon",
@@ -608,6 +616,7 @@
       },
       {
         "name": "Ghost Step Tattoo",
+        "value": 400000,
         "source": "UASMT",
         "page": 11,
         "rarity": "rare",
@@ -639,6 +648,7 @@
       },
       {
         "name": "Illuminator's Tattoo",
+        "value": 10000,
         "source": "UASMT",
         "page": 10,
         "rarity": "common",
@@ -660,6 +670,7 @@
       },
       {
         "name": "Lifewell Tattoo",
+        "value": 400000,
         "source": "UASMT",
         "page": 10,
         "rarity": "rare",
@@ -687,6 +698,7 @@
       },
       {
         "name": "Masquerade Tattoo",
+        "value": 10000,
         "source": "UASMT",
         "page": 11,
         "rarity": "common",
@@ -715,6 +727,7 @@
       },
       {
         "name": "Shadowfell Brand Tattoo",
+        "value": 4000000,
         "source": "UASMT",
         "page": 12,
         "rarity": "very rare",
@@ -742,6 +755,7 @@
       },
       {
         "name": "Spellwrought Tattoo (1st Level)",
+        "value": 10000,
         "source": "UASMT",
         "page": 11,
         "rarity": "common",
@@ -754,6 +768,7 @@
       },
       {
         "name": "Spellwrought Tattoo (2nd Level)",
+        "value": 40000,
         "source": "UASMT",
         "page": 11,
         "rarity": "uncommon",
@@ -766,6 +781,7 @@
       },
       {
         "name": "Spellwrought Tattoo (3rd Level)",
+        "value": 40000,
         "source": "UASMT",
         "page": 11,
         "rarity": "uncommon",
@@ -778,6 +794,7 @@
       },
       {
         "name": "Spellwrought Tattoo (4th Level)",
+        "value": 400000,
         "source": "UASMT",
         "page": 11,
         "rarity": "rare",
@@ -790,6 +807,7 @@
       },
       {
         "name": "Spellwrought Tattoo (5th Level)",
+        "value": 400000,
         "source": "UASMT",
         "page": 11,
         "rarity": "rare",
@@ -802,6 +820,7 @@
       },
       {
         "name": "Spellwrought Tattoo (Cantrip)",
+        "value": 10000,
         "source": "UASMT",
         "page": 11,
         "rarity": "common",
