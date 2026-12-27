@@ -59,20 +59,28 @@
         @keydown.enter.prevent="emit('select', room.id)"
         @keydown.space.prevent="emit('select', room.id)"
       >
-        <rect
-          :x="room.x * CELL"
-          :y="room.y * CELL"
-          :width="room.width * CELL"
-          :height="room.height * CELL"
+        <path class="map__floor" :d="shapes.get(room.id)!.floor" />
+        <path class="map__walls" :d="shapes.get(room.id)!.walls" />
+        <circle
+          v-for="[x, y] in shapes.get(room.id)!.pillars"
+          :key="`${x},${y}`"
+          class="map__pillar"
+          :cx="x * CELL"
+          :cy="y * CELL"
+          :r="CELL * 0.28"
         />
-        <text class="map__number" :x="centre(room).x" :y="centre(room).y">
+        <text
+          class="map__number"
+          :x="shapes.get(room.id)!.label.x"
+          :y="shapes.get(room.id)!.label.y"
+        >
           {{ room.number }}
         </text>
         <text
           v-if="!playerView && markers(room)"
           class="map__markers"
-          :x="centre(room).x"
-          :y="centre(room).y + CELL"
+          :x="shapes.get(room.id)!.label.x"
+          :y="shapes.get(room.id)!.label.y + CELL"
         >
           {{ markers(room) }}
         </text>
@@ -104,7 +112,8 @@
 
 <script setup lang="ts">
   import { computed } from 'vue';
-  import { containsCell, type Cell } from './dungeonLayout';
+  import type { Cell } from './dungeonLayout';
+  import { containsCell, labelPoint, pillarPoints, roomPaths } from './roomShapes';
   import type { AreaContent, Dungeon, DungeonCorridor, DungeonRoom } from '../../types';
 
   const CELL = 16;
@@ -124,10 +133,22 @@
       : props.dungeon.corridors
   );
 
-  const centre = (room: DungeonRoom) => ({
-    x: (room.x + room.width / 2) * CELL,
-    y: (room.y + room.height / 2) * CELL,
-  });
+  const shapes = computed(
+    () =>
+      new Map(
+        props.dungeon.rooms.map(room => {
+          const label = labelPoint(room);
+          return [
+            room.id,
+            {
+              ...roomPaths(room, CELL),
+              pillars: pillarPoints(room),
+              label: { x: label.x * CELL, y: label.y * CELL },
+            },
+          ];
+        })
+      )
+  );
 
   function markers(area: AreaContent & { locked: boolean }): string {
     return [
@@ -220,29 +241,40 @@
     fill: color-mix(in srgb, var(--color-muted) 45%, var(--color-surface));
   }
 
-  .map__room rect {
+  .map__room .map__floor {
     fill: color-mix(in srgb, var(--color-primary) 24%, var(--color-surface));
-    stroke: var(--color-primary);
-    stroke-width: 2;
   }
 
-  .map__room--entrance rect {
+  .map__walls {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2;
+    stroke-linecap: square;
+  }
+
+  .map__pillar {
+    fill: var(--color-muted);
+  }
+
+  .map__room--entrance .map__walls {
     stroke: var(--color-accent);
     stroke-width: 3;
   }
 
-  .map__room--boss rect {
+  .map__room--boss .map__walls {
     stroke: var(--color-danger);
     stroke-width: 3;
   }
 
+  .map__area--locked .map__walls,
   .map__area--locked rect {
     stroke: var(--color-accent);
     stroke-dasharray: 5 3;
   }
 
   .map__area--selected rect,
-  .map__room:focus-visible rect,
+  .map__area--selected .map__floor,
+  .map__room:focus-visible .map__floor,
   .map__corridor:focus-visible rect {
     fill: color-mix(in srgb, var(--color-accent) 55%, var(--color-surface));
   }
@@ -254,11 +286,17 @@
 
   .map__door--locked,
   .map__door--stuck,
+  .map__door--barred,
   .map__door--portcullis {
     fill: var(--color-danger);
   }
 
-  .map__door--secret {
+  .map__door--arcane {
+    fill: var(--color-primary);
+  }
+
+  .map__door--secret,
+  .map__door--curtain {
     fill: var(--color-muted);
   }
 

@@ -1048,8 +1048,11 @@ export type PlannedEncounter = { monsters: PlannedMonster[]; tactics: string };
 
 export type TrapSeverity = 'setback' | 'dangerous' | 'deadly';
 
+export type TrapKind = 'mechanical' | 'magical' | 'natural';
+
 export type DungeonTrap = {
   name: string;
+  kind?: TrapKind;
   severity: TrapSeverity;
   trigger: string;
   effect: string;
@@ -1084,6 +1087,20 @@ export type AreaContent = {
 
 export type RoomRole = 'entrance' | 'boss' | 'normal';
 
+export type RoomShape =
+  | 'rectangle'
+  | 'pillared'
+  | 'alcoves'
+  | 'octagon'
+  | 'round'
+  | 'ring'
+  | 'diamond'
+  | 'cross'
+  | 'l'
+  | 't'
+  | 'u'
+  | 'cave';
+
 export type DungeonRoom = AreaContent & {
   id: string;
   number: number;
@@ -1091,23 +1108,32 @@ export type DungeonRoom = AreaContent & {
   y: number;
   width: number;
   height: number;
+  /** Missing on older saves, which are all rectangles. */
+  shape?: RoomShape;
+  /** Turns L, T and U shapes and seeds cave outlines. */
+  variant?: number;
   role: RoomRole;
   name: string;
   purpose: string;
   description: string;
   features: string;
+  /** A puzzle, hazard or other oddity for the DM. */
+  special?: string;
   notes: string;
   locked: boolean;
 };
 
 export type DoorKind =
   | 'open'
+  | 'curtain'
   | 'wooden'
   | 'iron'
   | 'stone'
   | 'portcullis'
+  | 'barred'
   | 'locked'
   | 'stuck'
+  | 'arcane'
   | 'secret';
 
 export type DungeonCorridor = AreaContent & {
@@ -1121,7 +1147,9 @@ export type DungeonCorridor = AreaContent & {
   locked: boolean;
 };
 
-export type DungeonLength = 'small' | 'medium' | 'large';
+export type DungeonLength = 'small' | 'medium' | 'large' | 'huge' | 'colossal' | 'custom';
+
+export type DungeonLayoutStyle = 'random' | 'branching' | 'looped' | 'linear';
 
 export type ContentDensity = 'none' | 'low' | 'normal' | 'high';
 
@@ -1133,10 +1161,14 @@ export type DungeonOptions = {
   partyLevel: number;
   partySize: number;
   length: DungeonLength;
+  /** Used when length is 'custom'. */
+  roomCount?: number;
+  layout?: DungeonLayoutStyle;
   difficulty: EncounterDifficulty | 'mixed';
   encounters: ContentDensity;
   traps: ContentDensity;
   treasure: ContentDensity;
+  specials?: ContentDensity;
 };
 
 export type DungeonOverview = {

@@ -41,6 +41,14 @@
             <option value="boss">Boss room</option>
           </select>
         </label>
+        <label class="dg-field">
+          <span>Shape</span>
+          <select :value="room.shape ?? 'rectangle'" :disabled="anchored" @change="setShape">
+            <option v-for="shape in ROOM_SHAPES" :key="shape.id" :value="shape.id">
+              {{ shape.label }}
+            </option>
+          </select>
+        </label>
       </div>
       <label class="dg-field">
         <span>Description (read aloud)</span>
@@ -50,6 +58,15 @@
         <span>Features (one per line)</span>
         <textarea v-model="room.features" rows="3" />
       </label>
+      <label class="dg-field">
+        <span>Puzzle or oddity (DM only)</span>
+        <textarea v-model="room.special" rows="3" />
+      </label>
+      <div class="dg-row">
+        <button type="button" class="dg-btn" @click="rollSpecial">
+          {{ room.special ? 'Another puzzle or oddity' : 'Add puzzle or oddity' }}
+        </button>
+      </div>
       <label class="dg-field">
         <span>DM notes</span>
         <textarea v-model="room.notes" rows="2" />
@@ -168,6 +185,14 @@
         >
           {{ step.icon }}
         </button>
+        <button
+          type="button"
+          class="dg-btn"
+          :disabled="anchored || !canTurn(room.shape)"
+          @click="turnShape"
+        >
+          ⟳ Turn / redraw
+        </button>
       </div>
       <p class="dg-muted">Size {{ room.width * 5 }} × {{ room.height * 5 }} ft</p>
     </section>
@@ -255,13 +280,16 @@
     rollRoomContent,
     setRoomGeometry,
     trapSeverity,
+    usedContent,
   } from './dungeonGenerator';
   import { DOOR_KINDS, generateCorridorDetails, generateRoomDetails } from './roomBuilder';
+  import { ROOM_SHAPES, canTurn, shapeInfo } from './roomShapes';
+  import { generateSpecial } from './specials';
   import { getTheme } from './themes';
   import { generateTrap } from './trapBuilder';
   import { generateTreasure } from './treasureBuilder';
   import './dungeonTools.css';
-  import type { Dungeon, RoomRole } from '../../types';
+  import type { Dungeon, RoomRole, RoomShape } from '../../types';
 
   const STEPS = [
     { label: 'Move left', icon: '←', x: -1, y: 0, width: 0, height: 0 },
@@ -319,22 +347,54 @@
     delete target.encounter;
     delete target.trap;
     delete target.treasure;
+    if (room.value) delete room.value.special;
     const { options } = dungeon.value;
+    const used = usedContent(dungeon.value.rooms, dungeon.value.corridors);
     if (room.value) {
-      const used = dungeon.value.rooms.map(item => item.purpose);
+      const purposes = dungeon.value.rooms.map(item => item.purpose);
       Object.assign(
         target,
-        generateRoomDetails(theme.value, room.value.role, Math.random, used),
-        rollRoomContent(room.value.role, options, theme.value, context())
+        generateRoomDetails(theme.value, room.value.role, Math.random, purposes),
+        rollRoomContent(room.value.role, options, theme.value, context(), Math.random, used)
       );
     } else {
       Object.assign(
         target,
         generateCorridorDetails(theme.value),
-        rollCorridorContent(options, theme.value, context())
+        rollCorridorContent(options, theme.value, context(), Math.random, used)
       );
     }
   }
+
+  function rollSpecial() {
+    if (!room.value) return;
+    const used = usedContent(dungeon.value.rooms);
+    room.value.special = generateSpecial(Math.random, used.specials);
+  }
+
+  /** Changes the room's outline, if its corridors can be redrawn to match. */
+  function applyShape(shape: RoomShape, variant: number) {
+    const current = room.value!;
+    const info = shapeInfo(shape);
+    const changed = setRoomGeometry(dungeon.value, current.id, {
+      x: current.x,
+      y: current.y,
+      width: Math.max(current.width, info.width),
+      height: Math.max(current.height, info.height),
+      shape,
+      variant,
+    });
+    message.value = changed ? '' : 'There is no space for that shape here.';
+  }
+
+  function setShape(event: Event) {
+    const select = event.target as HTMLSelectElement;
+    applyShape(select.value as RoomShape, room.value!.variant ?? 0);
+    select.value = room.value!.shape ?? 'rectangle';
+  }
+
+  const turnShape = () =>
+    applyShape(room.value!.shape ?? 'rectangle', (room.value!.variant ?? 0) + 1);
 
   function addEncounter() {
     const { options } = dungeon.value;

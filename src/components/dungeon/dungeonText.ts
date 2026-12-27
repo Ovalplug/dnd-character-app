@@ -74,6 +74,7 @@ export function dungeonToText(dungeon: Dungeon): string {
         `### ${room.number}. ${room.name}`,
         room.description,
         room.features,
+        room.special,
         room.notes && `Notes: ${room.notes}`,
         ...contentToText(room),
       ]

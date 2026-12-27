@@ -1,6 +1,6 @@
 <template>
   <ToolPage title="Trap generator" subtitle="Roll a trap scaled to your party, then tweak it.">
-    <form class="dg-panel" @submit.prevent="trap = generateTrap(level, severity)">
+    <form class="dg-panel" @submit.prevent="generate">
       <div class="dg-fields">
         <label class="dg-field">
           <span>Party level</span>
@@ -10,6 +10,13 @@
           <span>Severity</span>
           <select v-model="severity">
             <option v-for="item in TRAP_SEVERITIES" :key="item" :value="item">{{ item }}</option>
+          </select>
+        </label>
+        <label class="dg-field">
+          <span>Kind</span>
+          <select v-model="kind">
+            <option value="">Any</option>
+            <option v-for="item in TRAP_KINDS" :key="item" :value="item">{{ item }}</option>
           </select>
         </label>
       </div>
@@ -27,12 +34,21 @@
   import { ref } from 'vue';
   import ToolPage from './ToolPage.vue';
   import TrapEditor from './TrapEditor.vue';
-  import { TRAP_SEVERITIES, generateTrap } from './trapBuilder';
-  import type { DungeonTrap, TrapSeverity } from '../../types';
+  import { TRAP_KINDS, TRAP_SEVERITIES, generateTrap } from './trapBuilder';
+  import type { DungeonTrap, TrapKind, TrapSeverity } from '../../types';
 
   const level = ref(3);
   const severity = ref<TrapSeverity>('dangerous');
+  const kind = ref<TrapKind | ''>('');
   const trap = ref<DungeonTrap>();
+
+  function generate() {
+    trap.value = generateTrap(level.value, severity.value, Math.random, {
+      kind: kind.value || undefined,
+      // Never the same trap twice in a row.
+      avoid: trap.value ? [trap.value.name] : [],
+    });
+  }
 </script>
 
 <style scoped>

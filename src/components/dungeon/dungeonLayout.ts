@@ -1,6 +1,8 @@
 import { shuffle, rollInt, type Rng } from './random';
+import { containsCell, floorCells, type ShapedRoom } from './roomShapes';
 
-export type Rect = { x: number; y: number; width: number; height: number };
+export { containsCell };
+export type Rect = ShapedRoom;
 export type LinkRoom = Rect & { id: string };
 export type Cell = [number, number];
 export type Link = [string, string];
@@ -10,10 +12,7 @@ export const cellKey = (x: number, y: number) => `${x},${y}`;
 export const cellSet = (paths: Cell[][]): Set<string> =>
   new Set(paths.flatMap(cells => cells.map(([x, y]) => cellKey(x, y))));
 
-export const containsCell = (room: Rect, x: number, y: number): boolean =>
-  x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height;
-
-/** True when the cell shares a wall with the room. */
+/** True when the cell shares a wall with the room's floor. */
 export const touchesRoom = (room: Rect, x: number, y: number): boolean =>
   containsCell(room, x - 1, y) ||
   containsCell(room, x + 1, y) ||
@@ -123,10 +122,14 @@ export function routeCorridor(
   const inside = new Uint8Array(width * height);
   const nearRoom = new Uint8Array(width * height);
   for (const room of rooms) {
+    // The two ends may be entered through the empty corners of their own outline.
+    const isEnd = room === from || room === to;
     for (let x = room.x - 1; x <= room.x + room.width; x++) {
       for (let y = room.y - 1; y <= room.y + room.height; y++) {
         if (x < 0 || y < 0 || x >= width || y >= height) continue;
-        if (containsCell(room, x, y)) inside[y * width + x] = 1;
+        const boxed =
+          x >= room.x && x < room.x + room.width && y >= room.y && y < room.y + room.height;
+        if (isEnd ? containsCell(room, x, y) : boxed) inside[y * width + x] = 1;
         else nearRoom[y * width + x] = 1;
       }
     }
@@ -149,13 +152,18 @@ export function routeCorridor(
   };
   const midX = from.x + (from.width - 1) / 2;
   const midY = from.y + (from.height - 1) / 2;
-  for (let x = from.x; x < from.x + from.width; x++) {
-    seed(x, from.y - 1, 0, Math.abs(x - midX));
-    seed(x, from.y + from.height, 1, Math.abs(x - midX));
+  for (const [x, y] of floorCells(from)) {
+    seed(x, y - 1, 0, Math.abs(x - midX));
+    seed(x, y + 1, 1, Math.abs(x - midX));
+    seed(x - 1, y, 2, Math.abs(y - midY));
+    seed(x + 1, y, 3, Math.abs(y - midY));
   }
-  for (let y = from.y; y < from.y + from.height; y++) {
-    seed(from.x - 1, y, 2, Math.abs(y - midY));
-    seed(from.x + from.width, y, 3, Math.abs(y - midY));
+
+  const goal = new Set<number>();
+  for (const [x, y] of floorCells(to)) {
+    for (const [dx, dy] of DIRECTIONS) {
+      if (isOpen(x + dx, y + dy)) goal.add((y + dy) * width + x + dx);
+    }
   }
 
   for (let entry = heap.pop(); entry; entry = heap.pop()) {
@@ -164,7 +172,7 @@ export function routeCorridor(
     const cell = Math.floor(state / 5);
     const x = cell % width;
     const y = Math.floor(cell / width);
-    if (touchesRoom(to, x, y)) {
+    if (goal.has(cell)) {
       const path: Cell[] = [];
       for (let node = state; node >= 0; node = previous[node]!) {
         const index = Math.floor(node / 5);
@@ -196,8 +204,31 @@ const distance = (a: Rect, b: Rect) =>
   Math.abs(a.x + a.width / 2 - b.x - b.width / 2) +
   Math.abs(a.y + a.height / 2 - b.y - b.height / 2);
 
-/** New links that make every room reachable, plus a few short loops. */
-export function planLinks(rooms: LinkRoom[], existing: Link[], rng: Rng, loops = 0): Link[] {
+/** Room ids in the order found by always walking to the nearest room not yet visited. */
+export function chainOrder(rooms: LinkRoom[], start: string): string[] {
+  const left = new Map(rooms.map(room => [room.id, room]));
+  let current = left.get(start) ?? rooms[0];
+  const order: string[] = [];
+  while (current) {
+    order.push(current.id);
+    left.delete(current.id);
+    const from: LinkRoom = current;
+    current = [...left.values()].sort((a, b) => distance(from, a) - distance(from, b))[0];
+  }
+  return order;
+}
+
+/**
+ * New links that make every room reachable, plus a few short loops. A `chain` of room ids
+ * is followed first, which gives a mostly straight run from one end to the other.
+ */
+export function planLinks(
+  rooms: LinkRoom[],
+  existing: Link[],
+  rng: Rng,
+  loops = 0,
+  chain: string[] = []
+): Link[] {
   const parent = new Map(rooms.map(room => [room.id, room.id]));
   const find = (id: string): string => {
     const next = parent.get(id) ?? id;
@@ -214,12 +245,14 @@ export function planLinks(rooms: LinkRoom[], existing: Link[], rng: Rng, loops =
     .sort((left, right) => left.length - right.length);
 
   const links: Link[] = [];
-  for (const { a, b } of pairs) {
-    if (find(a.id) === find(b.id)) continue;
-    union(a.id, b.id);
-    used.add(pairKey(a.id, b.id));
-    links.push([a.id, b.id]);
-  }
+  const join = (a: string, b: string) => {
+    if (find(a) === find(b)) return;
+    union(a, b);
+    used.add(pairKey(a, b));
+    links.push([a, b]);
+  };
+  chain.slice(1).forEach((id, index) => join(chain[index]!, id));
+  pairs.forEach(({ a, b }) => join(a.id, b.id));
 
   const spare = pairs.filter(({ a, b }) => !used.has(pairKey(a.id, b.id)));
   shuffle(spare.slice(0, rooms.length), rng)

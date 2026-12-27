@@ -45,6 +45,26 @@ const TACTICS = [
   'They are wounded and desperate, and will not be taken alive.',
   'They defend one spot fiercely but will not chase beyond it.',
   'They try to drag a victim away and retreat.',
+  'They are asleep, apart from one very bored lookout.',
+  'They are eating, and weapons are a few paces out of reach.',
+  'They are searching the room for something and have not found it.',
+  'They pretend to be helpless until the party comes close.',
+  'They attack from above and drop down once the party is committed.',
+  'They put out the lights first and rely on their other senses.',
+  'They circle and probe, testing for the weakest member.',
+  'They demand a toll and only fight if refused.',
+  'They fight recklessly, ignoring their own safety.',
+  'They fall back to a second position where help is waiting.',
+  'They target whoever is carrying something shiny.',
+  'They are gambling and suspect the newcomers are cheats.',
+  'They are performing a rite and lash out if it is interrupted.',
+  'They are fleeing something deeper in and see the party as an obstacle.',
+  'They try to separate the party with doors, fire or falling debris.',
+  'Their leader watches from the back and sends the others in first.',
+  'They go for the healer as soon as one is revealed.',
+  'They will change sides for food, coin or a better offer.',
+  'They guard a sleeping superior and fight as quietly as they can.',
+  'They rush at once and try to overwhelm before a plan can form.',
 ];
 
 export type MonsterCandidate = {
@@ -56,7 +76,7 @@ export type MonsterCandidate = {
   environment: string[];
 };
 
-export type EncounterStyle = 'solo' | 'boss' | 'group' | 'horde';
+export type EncounterStyle = 'solo' | 'pair' | 'boss' | 'elite' | 'group' | 'horde';
 
 export type EncounterRequest = {
   pool: MonsterCandidate[];
@@ -68,6 +88,8 @@ export type EncounterRequest = {
   style?: EncounterStyle;
   /** Kept as they are; the rest of the budget is filled around them. */
   keep?: PlannedMonster[];
+  /** Monster names already used nearby, usually passed over for something new. */
+  avoid?: string[];
 };
 
 export function monsterTypeName(type: Monster['type'] | undefined): string {
@@ -123,12 +145,15 @@ function pickNear(
   candidates: MonsterCandidate[],
   target: number,
   environments: string[],
+  avoid: string[],
   rng: Rng
 ): MonsterCandidate | undefined {
   const affordable = candidates.filter(candidate => candidate.xp <= target);
   if (!affordable.length) return undefined;
   const best = affordable.reduce((max, candidate) => Math.max(max, candidate.xp), 0);
-  const band = affordable.filter(candidate => candidate.xp >= best * 0.5);
+  let band = affordable.filter(candidate => candidate.xp >= best * 0.4);
+  const fresh = band.filter(candidate => !avoid.includes(candidate.name));
+  if (fresh.length && chance(0.85, rng)) band = fresh;
   const local = band.filter(candidate =>
     candidate.environment.some(environment => environments.includes(environment))
   );
@@ -147,7 +172,7 @@ export function generateEncounter(
   request: EncounterRequest,
   rng: Rng = Math.random
 ): PlannedEncounter {
-  const { pool, party, difficulty, environments = [], keep = [] } = request;
+  const { pool, party, difficulty, environments = [], keep = [], avoid = [] } = request;
   const types = (request.creatureTypes ?? []).map(type => type.toLowerCase());
   const candidates = types.length ? pool.filter(item => types.includes(item.type)) : pool;
 
@@ -155,11 +180,13 @@ export function generateEncounter(
   const budget = xpBudget(party, difficulty);
   let remaining = budget - encounterXp(monsters);
   const style =
-    request.style ?? pick<EncounterStyle>(['solo', 'boss', 'group', 'group', 'horde'], rng);
+    request.style ??
+    pick<EncounterStyle>(['solo', 'pair', 'boss', 'elite', 'group', 'group', 'horde'], rng);
   const total = () => monsters.reduce((sum, monster) => sum + monster.count, 0);
 
   const add = (target: number, maxCount: number) => {
-    const candidate = pickNear(candidates, Math.min(target, remaining), environments, rng);
+    const taken = [...avoid, ...monsters.map(monster => monster.name)];
+    const candidate = pickNear(candidates, Math.min(target, remaining), environments, taken, rng);
     if (!candidate) return false;
     const count = Math.max(1, Math.min(maxCount, Math.floor(remaining / candidate.xp)));
     addMonster(monsters, candidate, count);
@@ -169,9 +196,14 @@ export function generateEncounter(
 
   if (!keep.length) {
     if (style === 'solo') add(remaining, 1);
+    else if (style === 'pair') add(remaining / 2, 2);
     else if (style === 'boss') {
       add(remaining * 0.6, 1);
       add(remaining / 3, 8);
+    } else if (style === 'elite') {
+      add(remaining * 0.4, 1);
+      add(remaining / 2, 1);
+      add(remaining / 3, 4);
     } else if (style === 'group') {
       add(remaining / rollInt(2, 4, rng), rollInt(2, 3, rng));
     } else {

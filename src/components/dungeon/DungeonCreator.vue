@@ -22,6 +22,25 @@
               <option v-for="(size, key) in LENGTHS" :key="key" :value="key">
                 {{ key }} ({{ size.rooms }} rooms)
               </option>
+              <option value="custom">custom</option>
+            </select>
+          </label>
+          <label v-if="options.length === 'custom'" class="dg-field">
+            <span>Number of rooms</span>
+            <input
+              v-model.number="options.roomCount"
+              type="number"
+              :min="ROOM_COUNT_LIMITS.min"
+              :max="ROOM_COUNT_LIMITS.max"
+              required
+            />
+          </label>
+          <label class="dg-field">
+            <span>Layout</span>
+            <select v-model="options.layout">
+              <option v-for="style in LAYOUT_STYLES" :key="style.id" :value="style.id">
+                {{ style.label }}
+              </option>
             </select>
           </label>
           <label class="dg-field">
@@ -95,7 +114,7 @@
                 type="button"
                 class="dg-btn"
                 aria-label="Zoom out"
-                :disabled="zoom <= 0.5"
+                :disabled="zoom <= 0.25"
                 @click="zoom -= 0.25"
               >
                 −
@@ -194,7 +213,9 @@
   import { useMonsterPoolStore } from '../../stores/monsterPoolStore';
   import {
     DEFAULT_OPTIONS,
+    LAYOUT_STYLES,
     LENGTHS,
+    ROOM_COUNT_LIMITS,
     addRoom,
     generateDungeon,
     hasLocks,
@@ -210,6 +231,7 @@
     { key: 'encounters', label: 'Encounters' },
     { key: 'traps', label: 'Traps' },
     { key: 'treasure', label: 'Treasure' },
+    { key: 'specials', label: 'Puzzles & oddities' },
   ] as const;
 
   const route = useRoute();
@@ -244,6 +266,10 @@
   function generate() {
     options.partyLevel = clampWhole(options.partyLevel, 20);
     options.partySize = clampWhole(options.partySize, 10);
+    options.roomCount = Math.max(
+      ROOM_COUNT_LIMITS.min,
+      clampWhole(options.roomCount ?? 12, ROOM_COUNT_LIMITS.max)
+    );
     if (dungeon.value) {
       undoStack.value = [...undoStack.value.slice(-9), JSON.stringify(dungeon.value)];
     }

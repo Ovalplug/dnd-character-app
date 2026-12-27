@@ -44,10 +44,70 @@ const ALIGNMENTS = [
   'chaotic evil',
   'unaligned',
 ];
-const NAME_START = ['Ash', 'Grave', 'Thorn', 'Mire', 'Gloom', 'Bone', 'Storm', 'Iron', 'Vile'];
-const NAME_END = ['fang', 'maw', 'warden', 'stalker', 'crawler', 'hulk', 'wraith', 'howler'];
-const LANGUAGE_OPTIONS = ['', 'Common', 'Common, Goblin', 'Abyssal', 'Sylvan', 'Draconic'];
-const CONDITIONS = ['charmed', 'frightened', 'poisoned'];
+const NAME_START = [
+  'Ash',
+  'Grave',
+  'Thorn',
+  'Mire',
+  'Gloom',
+  'Bone',
+  'Storm',
+  'Iron',
+  'Vile',
+  'Frost',
+  'Ember',
+  'Night',
+  'Rot',
+  'Dread',
+  'Hollow',
+  'Rust',
+  'Blight',
+  'Tide',
+  'Cinder',
+  'Fen',
+  'Shade',
+  'Gall',
+  'Skull',
+  'Venom',
+];
+const NAME_END = [
+  'fang',
+  'maw',
+  'warden',
+  'stalker',
+  'crawler',
+  'hulk',
+  'wraith',
+  'howler',
+  'reaver',
+  'lurker',
+  'brood',
+  'claw',
+  'shrike',
+  'gorger',
+  'walker',
+  'hound',
+  'weaver',
+  'colossus',
+  'creeper',
+  'herald',
+];
+const LANGUAGE_OPTIONS = [
+  '',
+  'Common',
+  'Common, Goblin',
+  'Abyssal',
+  'Sylvan',
+  'Draconic',
+  'Infernal',
+  'Deep Speech',
+  'Giant',
+  'Undercommon',
+  'Primordial',
+  'Common, Elvish',
+  'Common, Orc',
+];
+const CONDITIONS = ['charmed', 'frightened', 'poisoned', 'exhaustion', 'paralyzed', 'prone'];
 
 const MELEE_ATTACKS: AttackProfile[] = [
   { name: 'Claw', attackType: 'melee', damageType: 'slashing' },
@@ -55,14 +115,100 @@ const MELEE_ATTACKS: AttackProfile[] = [
   { name: 'Slam', attackType: 'melee', damageType: 'bludgeoning' },
   { name: 'Tail', attackType: 'melee', damageType: 'bludgeoning' },
   { name: 'Stinger', attackType: 'melee', damageType: 'poison' },
+  { name: 'Gore', attackType: 'melee', damageType: 'piercing' },
+  { name: 'Tentacle', attackType: 'melee', damageType: 'bludgeoning' },
+  { name: 'Hooked Blade', attackType: 'melee', damageType: 'slashing' },
+  { name: 'Pincer', attackType: 'melee', damageType: 'bludgeoning' },
+  { name: 'Burning Touch', attackType: 'melee', damageType: 'fire' },
+  { name: 'Withering Grasp', attackType: 'melee', damageType: 'necrotic' },
+  { name: 'Glaive', attackType: 'melee', damageType: 'slashing' },
+  { name: 'Maul', attackType: 'melee', damageType: 'bludgeoning' },
 ];
 const RANGED_ATTACKS: AttackProfile[] = [
   { name: 'Acid Spit', attackType: 'ranged', damageType: 'acid' },
   { name: 'Frost Bolt', attackType: 'ranged', damageType: 'cold' },
   { name: 'Thrown Spear', attackType: 'ranged', damageType: 'piercing' },
+  { name: 'Ember Orb', attackType: 'ranged', damageType: 'fire' },
+  { name: 'Barbed Quill', attackType: 'ranged', damageType: 'piercing' },
+  { name: 'Spark Lash', attackType: 'ranged', damageType: 'lightning' },
+  { name: 'Mind Spike', attackType: 'ranged', damageType: 'psychic' },
+  { name: 'Hurled Rock', attackType: 'ranged', damageType: 'bludgeoning' },
+  { name: 'Sickly Ray', attackType: 'ranged', damageType: 'necrotic' },
 ];
 
 const TRAITS: PooledFeature[] = [
+  {
+    name: 'Amphibious',
+    description: 'The creature can breathe air and water.',
+  },
+  {
+    name: 'Spider Climb',
+    description:
+      'The creature can climb difficult surfaces, including ceilings, without an ability check.',
+  },
+  {
+    name: 'Ambusher',
+    description:
+      'The creature has advantage on attack rolls against any creature that has not yet taken a turn.',
+  },
+  {
+    name: 'Sunlight Sensitivity',
+    description:
+      'While in sunlight, the creature has disadvantage on attack rolls and on Wisdom (Perception) checks that rely on sight.',
+  },
+  {
+    name: 'False Appearance',
+    description:
+      'While motionless, the creature cannot be told apart from an ordinary object or feature of its surroundings.',
+  },
+  {
+    name: 'Siege Monster',
+    description: 'The creature deals double damage to objects and structures.',
+  },
+  {
+    name: 'Blood Frenzy',
+    description:
+      'The creature has advantage on melee attack rolls against any creature that does not have all its hit points.',
+  },
+  {
+    name: 'Flyby',
+    description:
+      'The creature does not provoke opportunity attacks when it flies out of an enemy’s reach.',
+  },
+  {
+    name: 'Stench',
+    description:
+      'A creature that starts its turn within 5 feet must succeed on a Constitution saving throw or be poisoned until the start of its next turn.',
+  },
+  {
+    name: 'Death Burst',
+    description:
+      'When the creature dies, it bursts, and each creature within 5 feet must succeed on a Dexterity saving throw or take 2d6 damage.',
+  },
+  {
+    name: 'Incorporeal Movement',
+    description:
+      'The creature can move through other creatures and objects as if they were difficult terrain.',
+  },
+  {
+    name: 'Reckless',
+    description:
+      'At the start of its turn, the creature can gain advantage on melee attack rolls, but attack rolls against it have advantage until its next turn.',
+  },
+  {
+    name: 'Sure-Footed',
+    description:
+      'The creature has advantage on Strength and Dexterity saving throws against effects that would knock it prone.',
+  },
+  {
+    name: 'Mimicry',
+    description:
+      'The creature can imitate voices and sounds. A successful Wisdom (Insight) check reveals the imitation.',
+  },
+  {
+    name: 'Devil’s Sight',
+    description: 'Magical darkness does not impede the creature’s darkvision.',
+  },
   {
     name: 'Keen Senses',
     description:
@@ -95,11 +241,48 @@ const REACTIONS: PooledFeature[] = [
     description:
       'The creature adds 2 to its AC against one melee attack that would hit it. It must see the attacker and be wielding a melee weapon.',
   },
+  {
+    name: 'Snapping Retort',
+    description:
+      'When a creature within 5 feet hits it, the creature makes one melee attack against that attacker.',
+  },
+  {
+    name: 'Shield Ally',
+    description:
+      'When an ally within 5 feet is targeted by an attack, the creature imposes disadvantage on the roll.',
+  },
+  {
+    name: 'Flicker Step',
+    description:
+      'When hit by an attack, the creature teleports up to 15 feet to a space it can see.',
+  },
+  {
+    name: 'Deflect Missile',
+    description: 'The creature reduces the damage of one ranged weapon attack that hits it by 10.',
+  },
 ];
 const BONUS_ACTIONS: PooledFeature[] = [
   {
     name: 'Sneak Away',
     description: 'The creature takes the Dash or Disengage action.',
+  },
+  {
+    name: 'Leap',
+    description: 'The creature jumps up to 20 feet without provoking opportunity attacks.',
+  },
+  {
+    name: 'Rally',
+    description:
+      'One ally within 30 feet that can hear the creature can use its reaction to move up to half its speed.',
+  },
+  {
+    name: 'Vanish',
+    description: 'The creature takes the Hide action while in dim light or darkness.',
+  },
+  {
+    name: 'Shove',
+    description:
+      'A creature within 5 feet must succeed on a Strength saving throw or be pushed 10 feet or knocked prone.',
   },
 ];
 const LEGENDARY_OPTIONS: PooledFeature[] = [
@@ -110,6 +293,20 @@ const LEGENDARY_OPTIONS: PooledFeature[] = [
   {
     name: 'Move',
     description: 'The creature moves up to its speed without provoking opportunity attacks.',
+  },
+  {
+    name: 'Terrify',
+    description:
+      'One creature within 30 feet must succeed on a Wisdom saving throw or be frightened until the end of its next turn.',
+  },
+  {
+    name: 'Summon Shadows',
+    description: 'A 10-foot radius within 60 feet becomes heavily obscured until the next turn.',
+  },
+  {
+    name: 'Quake',
+    description:
+      'Creatures within 10 feet must succeed on a Strength saving throw or be knocked prone.',
   },
 ];
 
