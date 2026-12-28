@@ -203,6 +203,156 @@ export const TRAP_TEMPLATES: Record<TrapKind, TrapTemplate[]> = {
   ].map(trap),
 };
 
+
+// Additional mechanical traps
+TRAP_TEMPLATES.mechanical.push(
+  trap(`Pendulum chamber|A creature crosses the central floor tile.|
+    Heavy iron pendulums swing from hidden ceiling tracks, sweeping across the chamber.|
+    Scratches in wide arcs across the floor and ceiling.|
+    Lock the pendulums in place using their exposed chains.|dex|slashing`),
+
+  trap(`False doorway|A creature attempts to open the false exit.|
+    The doorway folds inward, trapping anyone standing before it behind a falling stone slab.|
+    The door has no visible hinges and its frame is slightly uneven.|
+    Find the release mechanism inside the frame or force the slab aside.|dex|bludgeoning`),
+
+  trap(`Spike piston|A creature steps on a concealed pressure plate.|
+    A row of floor spikes shoots upwards and remains extended.|
+    Small holes in the floor and scrape marks around the edges.|
+    Jam the piston housing or avoid the pressure plate.|dex|piercing`),
+
+  trap(`Rotating blades|A lever is pulled or a doorway is crossed.|
+    Blades rotate out of the walls, turning the passage into a deadly corridor.|
+    Circular grooves in the walls and old bloodstains.|
+    Jam the rotation mechanism or find the hidden control lever.|dex|slashing`),
+
+  trap(`Suspended cage|A creature steps onto a marked section of floor.|
+    An iron cage drops from above, trapping everyone beneath it.|
+    Scratches on the ceiling and thick chains disappearing into the stonework.|
+    Release the counterweight or lift the cage using its exposed chain.|dex|bludgeoning`),
+
+  trap(`Explosive barrel|A creature disturbs a barrel or nearby object.|
+    A concealed charge detonates, scattering burning debris across the room.|
+    A faint chemical smell and unusual scorch marks around the barrel.|
+    Carefully remove the fuse or move the barrel without disturbing it.|dex|fire`),
+
+  trap(`Counterweight lift|A creature stands on the central platform.|
+    The platform drops rapidly into a lower chamber, leaving the rest of the party behind.|
+    Heavy chains, worn pulley wheels and a platform that moves slightly underfoot.|
+    Secure the chains or operate the mechanism from the side.|dex|bludgeoning`),
+
+  trap(`Spring-loaded wall|A creature touches a wall-mounted object.|
+    A section of wall launches forward with tremendous force.|
+    A hairline gap around one section of stone and unusual wear on the floor.|
+    Remove the object carefully or jam the wall mechanism.|dex|bludgeoning`)
+);
+
+// Additional magical traps
+TRAP_TEMPLATES.magical.push(
+  trap(`Hall of echoes|A creature speaks above a whisper.|
+    The sound is magically amplified, disorientating everyone in the chamber.|
+    Strange runes around the room resemble sound waves.|
+    Remain silent or disrupt the central rune.|wis|thunder`),
+
+  trap(`Binding sigils|A creature crosses an invisible boundary.|
+    Magical chains erupt from the floor and bind nearby creatures in place.|
+    Faint glowing marks around the room's perimeter.|
+    Break the central sigil or force the chains apart.|str|force`),
+
+  trap(`Memory theft|A creature touches an enchanted object.|
+    The victim loses a precious memory, leaving them confused and disorientated.|
+    Previous victims have written warnings they cannot remember creating.|
+    Destroy the object or speak the name of its original owner.|wis|psychic`),
+
+  trap(`Shadow snare|A creature steps into an area of darkness.|
+    Their shadow becomes solid and pulls them to the ground.|
+    Shadows appear unusually dark and do not move with nearby light.|
+    Flood the area with bright light or disrupt the shadow's outline.|str|necrotic`),
+
+  trap(`Arcane displacement|A creature touches a marked surface.|
+    The victim is teleported to a random location within the dungeon.|
+    Small objects appear in places they could not naturally have reached.|
+    Disrupt the rune before touching the marked surface.|cha|force`),
+
+  trap(`Enchanted slumber|A creature enters the room while magical dust hangs in the air.|
+    Creatures breathe in the dust and fall into an enchanted sleep.|
+    Fine sparkling particles drift against the direction of the air currents.|
+    Ventilate the room or neutralise the enchantment.|con|psychic`),
+
+  trap(`Cursed reflection|A creature looks into a polished surface.|
+    Their reflection moves independently and attacks with a burst of magical energy.|
+    Reflections appear slightly delayed or distorted.|
+    Cover the surface without looking into it or break its enchantment.|wis|force`),
+
+  trap(`Rune of silence|A creature crosses the room's threshold.|
+    All sound disappears, preventing speech and verbal spellcasting.|
+    The room's interior appears unnaturally still.|
+    Erase the rune above the entrance or leave the affected area.|wis|psychic`),
+
+  trap(`Gravity well|A creature enters the centre of the chamber.|
+    Gravity intensifies, forcing creatures towards the floor and making movement difficult.|
+    Dust and loose objects gather in a perfectly circular depression.|
+    Destroy the floating crystal maintaining the effect.|str|force`),
+
+  trap(`Temporal loop|A creature touches the central object.|
+    The creature repeats the same few seconds until the enchantment is broken.|
+    Dust, dripping water or a nearby flame appears to repeat its movements.|
+    Remove the central object from its pedestal or disrupt the temporal rune.|wis|psychic`)
+);
+
+// Additional natural traps
+TRAP_TEMPLATES.natural.push(
+  trap(`Predator's nest|A creature disturbs a nest hidden beneath debris.|
+    A swarm of venomous creatures pours out and attacks anything nearby.|
+    Shed skins, small bones and movement beneath the surface.|
+    Avoid disturbing the nest or smoke the creatures out from a safe distance.|con|poison`),
+
+  trap(`Unstable ledge|A creature puts weight on the outer edge of a narrow ledge.|
+    The rock breaks away, sending anyone standing on it tumbling down.|
+    Fresh cracks and loose stones along the edge.|
+    Test the rock before crossing or use ropes to secure the party.|dex|bludgeoning`),
+
+  trap(`Venomous thorns|A creature pushes through a dense patch of vegetation.|
+    Needle-like thorns pierce exposed skin and inject a potent venom.|
+    Unusually glossy thorns and small animal bones caught in the branches.|
+    Cut a clear path or cover exposed skin before passing.|con|poison`),
+
+  trap(`Predatory flowers|A creature approaches a large flowering plant.|
+    The flower releases adhesive tendrils that pull nearby creatures into its mouth.|
+    Bones and discarded equipment surround the plant.|
+    Burn the plant or sever its tendrils from a distance.|str|acid`),
+
+  trap(`Toxic pool|A creature steps into a seemingly harmless pool of water.|
+    Toxic sediment rises and contaminates the surrounding water.|
+    Dead insects and discoloured mineral deposits around the edge.|
+    Avoid the pool or neutralise the contaminated water.|con|poison`),
+
+  trap(`Crumbling overhang|A creature passes beneath a weakened rock formation.|
+    A large section of stone collapses onto the passage.|
+    Fine dust falls intermittently and cracks spread across the ceiling.|
+    Support the overhang or find another route.|dex|bludgeoning`),
+
+  trap(`Swarm tunnel|A creature blocks the entrance to a narrow tunnel.|
+    A swarm of aggressive insects emerges from hidden nests and engulfs the creature.|
+    Small holes in the earth and a constant buzzing sound.|
+    Smoke out the nest or avoid blocking the tunnel entrance.|con|poison`),
+
+  trap(`Quicksand basin|A creature steps into a patch of unstable ground.|
+    The ground collapses and begins pulling the creature beneath the surface.|
+    Vegetation grows in an unusually flat depression with no visible tracks.|
+    Use ropes, planks or sturdy branches to pull the victim free.|str|bludgeoning`),
+
+  trap(`Spine burst|A creature disturbs a dormant creature hidden beneath the ground.|
+    Sharp defensive spines erupt from beneath the soil.|
+    Small holes in the earth and discarded spines nearby.|
+    Avoid the disturbed ground or approach from a different direction.|dex|piercing`),
+
+  trap(`Falling beehive|A creature disturbs a branch or nearby rock.|
+    A large hive falls and releases an angry swarm.|
+    Sticky residue and a faint buzzing overhead.|
+    Move away quietly or distract the swarm with smoke.|dex|poison`)
+);
+
 const COMPLICATIONS = [
   'A bell rings, warning anything nearby.',
   'The exits seal for a minute afterwards.',
@@ -216,6 +366,27 @@ const COMPLICATIONS = [
   'A voice announces the intruders in an old tongue.',
   'One random carried item is snatched away into a chute.',
   'The trigger can be reused deliberately against pursuers.',
+
+  // Additional complications
+  'A nearby door locks, separating the party.',
+  'The trap attracts a wandering creature.',
+  'A second, smaller trap activates immediately afterwards.',
+  'The mechanism begins a countdown before triggering again.',
+  'The room starts filling with water, smoke or another hazard.',
+  'A hidden passage opens, revealing an unexpected route.',
+  'The trap damages nearby supports, making the room unstable.',
+  'A random piece of equipment becomes trapped in the mechanism.',
+  'The trap continues operating until manually disabled.',
+  'A magical mark appears on the triggering creature.',
+  'The trap activates nearby dormant guardians.',
+  'The mechanism changes the layout of the room.',
+  'A loud alarm echoes throughout the dungeon.',
+  'The trap leaves behind a hazardous area that remains dangerous.',
+  'The triggering creature is dragged into an adjacent chamber.',
+  'A nearby object becomes animated and hostile.',
+  'The trap seals one exit but opens another.',
+  'The mechanism releases a cloud that makes the area difficult to see.',
+  'The trap resets, but its next activation is significantly faster.'
 ];
 
 // Damage dice for setback, dangerous and deadly traps, by level tier.
