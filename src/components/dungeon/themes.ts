@@ -1011,5 +1011,880 @@ export const DUNGEON_THEMES: DungeonTheme[] = [
   },
 ];
 
+/**
+ * Additional dungeon content.
+ *
+ * These entries extend the existing theme pools rather than replacing them.
+ * Keep this separate from the main theme definitions so it is easy to expand.
+ */
+
+// --------------------------------------------------
+// COMMON CONTENT EXPANSIONS
+// --------------------------------------------------
+
+COMMON_PURPOSES.push(
+  ...list(`
+    Map room|Observatory|Messengers' chamber|Healer's room|Bathhouse|Laundry room|
+    Servants' quarters|Prisoner processing room|Abandoned laboratory|Archive vault|
+    Shrine of remembrance|Torture chamber|Herbalist's room|Disused stable|
+    Watch post|Underground garden|Water storage|Feasting chamber|Barricaded refuge|
+    Hidden passage room|Ritual preparation room|Forgotten classroom|Weapon testing room|
+    Merchant's store|Burial preparation room|Animal pens|Library annex|
+    Collapsed staircase|Judgement hall|Private study|Guest quarters|Dissection room
+  `)
+);
+
+COMMON_FEATURES.push(
+  ...list(`
+    A suit of armour with something moving inside it|
+    A set of footprints that begin and end in the middle of the floor|
+    A wooden chest nailed shut from the inside|
+    A candle burning beneath a pool of water|
+    A staircase descending into a solid wall|
+    A cracked painting depicting this exact room|
+    A pile of coins arranged into a perfect circle|
+    A doorframe with no door and no visible opening|
+    A skeleton seated at a writing desk|
+    A locked chest with its key still in the lock|
+    A stone hand protruding from the floor|
+    A row of bottles containing different coloured liquids|
+    A rusted cage large enough to hold an ogre|
+    A fireplace filled with fresh flowers|
+    A rope hanging from a hole in the ceiling|
+    A collection of animal skulls arranged by size|
+    A broken weapon embedded in the ceiling|
+    A table covered in maps of places that do not exist|
+    A small statue that is warm to the touch|
+    A pile of identical masks|
+    A waterlogged book chained to a desk|
+    A narrow staircase hidden beneath a rug|
+    A collection of keys labelled with unfamiliar names|
+    A large egg resting in a nest of ash|
+    A stone face with its mouth open wide|
+    A series of scratches counting down from one hundred|
+    A mirror that reflects the room differently|
+    A pile of neatly folded clothes beside a skeleton|
+    A wooden door standing freely in the middle of the room|
+    A small fountain flowing with dark liquid|
+    A set of scales with something weighing down one side|
+    A collection of empty bottles arranged in a spiral|
+    A metal box emitting a slow rhythmic knocking|
+    A patch of floor covered in fresh grass|
+    A statue with its hands extended as if asking for something|
+    A sealed doorway covered in warning symbols
+  `)
+);
+
+COMMON_DESCRIPTIONS.push(
+  ...list(`
+    The room looks as though its occupants left only moments ago.|
+    A thick layer of dust covers everything except one object.|
+    The walls are covered in hundreds of small, carefully drawn symbols.|
+    Something has dragged heavy furniture into the far corner.|
+    A strange warmth radiates from the floor.|
+    The room is unnaturally clean compared with the passage outside.|
+    A faint vibration travels through the stone beneath your feet.|
+    The air feels heavy, making every breath seem louder.|
+    There are signs that someone has recently repaired part of the room.|
+    A collection of objects has been arranged into a crude map.|
+    The room appears larger inside than its exterior dimensions suggest.|
+    A strange draft moves in a perfect circle around the chamber.|
+    The floor is covered in fine white powder.|
+    Several objects have been carefully turned to face the entrance.|
+    Something has scratched deep grooves into the stone.|
+    A faint light pulses beneath the floor.
+  `)
+);
+
+// --------------------------------------------------
+// THEME-SPECIFIC EXPANSIONS
+// --------------------------------------------------
+
+type ThemeExpansion = Partial<
+  Pick<
+    DungeonTheme,
+    'purposes' | 'features' | 'descriptions' | 'corridors' | 'sights' | 'sounds' | 'smells'
+  >
+>;
+
+const THEME_EXPANSIONS: Record<string, ThemeExpansion> = {
+  // ------------------------------------------------
+  // CRYPT
+  // ------------------------------------------------
+  crypt: {
+    purposes: list(`
+      Burial preparation room|Tomb robbers' camp|Bone sorting chamber|
+      Ancestral gallery|Funeral procession hall|Mourning room|
+      Keeper's quarters|Death mask workshop|Incense chamber|
+      Noble's private mausoleum
+    `),
+    features: list(`
+      A stone coffin with its lid carefully placed beside it|
+      Hundreds of tiny bells hanging above the graves|
+      A wall of burial urns, several recently disturbed|
+      A statue holding a real human heart|
+      A burial niche containing fresh footprints|
+      A funeral cart with its wheels removed|
+      A stone table covered in burial tools|
+      A coffin bearing the party's names|
+      A row of open graves with no bodies|
+      A sealed tomb with warm air escaping around its edges|
+      A skeleton wearing a crown of rusted keys|
+      A collection of death masks with expressions of terror
+    `),
+    descriptions: list(`
+      Every coffin is open except one, whose lid is scratched from within.|
+      The walls are covered in names, but one is being slowly carved away.|
+      A funeral procession is depicted across the ceiling.|
+      The floor is perfectly clean except for a trail of muddy footprints.|
+      Something has carefully rearranged the bones into a human shape.|
+      A faint knocking travels from coffin to coffin.
+    `),
+    corridors: list(`
+      A passage lined with sealed family tombs.|
+      A low tunnel where the ceiling is supported by carved stone hands.|
+      A vaulted walkway with burial bells hanging overhead.|
+      A narrow stair descending between rows of empty graves.
+    `),
+    sights: list(`
+      rows of tiny grave candles|silver funeral masks|pale figures behind stone screens|
+      drifting burial ash|faint golden light beneath coffin lids
+    `),
+    sounds: list(`
+      bells ringing deep underground|stone lids sliding across floors|
+      quiet sobbing from an empty tomb|bones clicking together|
+      a distant choir singing without words
+    `),
+    smells: list(`
+      cold ashes|preserved flowers|grave wax|dusty velvet|sweet embalming oils
+    `),
+  },
+
+  // ------------------------------------------------
+  // CAVERN
+  // ------------------------------------------------
+  cavern: {
+    purposes: list(`
+      Underground lake shore|Crystal nursery|Blind creature nesting ground|
+      Mineral spring|Underground forest|Echo chamber|
+      Natural stone amphitheatre|Mushroom farm|Ancient fossil bed|
+      Subterranean waterfall
+    `),
+    features: list(`
+      A field of delicate crystal formations|A giant fossil embedded in the wall|
+      A stream disappearing into a crack in the floor|
+      A cluster of eggs buried in warm mud|A natural arch covered in glowing moss|
+      A deep pool filled with pale shapes|A tree growing without sunlight|
+      A colony of giant insects nesting in the ceiling|
+      A waterfall flowing upward into darkness|
+      A field of sharp mineral spires|A wall covered in fossilised handprints|
+      A natural stone column split down the middle
+    `),
+    descriptions: list(`
+      The cave opens into a vast space where the ceiling cannot be seen.|
+      Water runs through the chamber in several narrow channels.|
+      The walls are covered in delicate mineral formations.|
+      A warm breeze carries the smell of distant vegetation.|
+      Something enormous has carved a smooth path through the stone.|
+      The ground trembles occasionally beneath your feet.
+    `),
+    corridors: list(`
+      A winding passage following an underground stream.|
+      A narrow ledge overlooking a vast cavern.|
+      A tunnel filled with waist-high crystal formations.|
+      A natural archway leading into a chamber of glowing fungus.
+    `),
+    sights: list(`
+      enormous mineral columns|glowing pools|crystal formations|
+      distant waterfalls|pale shapes moving through underground water
+    `),
+    sounds: list(`
+      rushing underground rivers|stones cracking under pressure|
+      distant creature calls|water falling into a bottomless pool|
+      the fluttering of leathery wings
+    `),
+    smells: list(`
+      mineral-rich water|damp earth|crushed mushrooms|cold minerals|rotting vegetation
+    `),
+  },
+
+  // ------------------------------------------------
+  // SEWER
+  // ------------------------------------------------
+  sewer: {
+    purposes: list(`
+      Flood control room|Abandoned bathhouse|Hidden gambling den|
+      Sewer workers' rest room|Underground market|Waste sorting chamber|
+      Smuggler's loading bay|Old cistern|Buried tavern|Drainage control station
+    `),
+    features: list(`
+      A wooden boat chained to an iron ring|
+      A collection of stolen jewellery in a dry alcove|
+      A rusted ladder leading to a street grate|
+      A makeshift shrine built from discarded objects|
+      A broken pump surrounded by dead fish|
+      A row of numbered doors along the waterline|
+      A hidden room behind a collapsed drain|
+      A wooden platform covered in muddy footprints|
+      A cluster of enormous eggs in a warm drainage pipe|
+      A collection of sealed packages floating in the water|
+      A metal cage hanging above the sewage channel|
+      A wall covered in old wanted posters
+    `),
+    descriptions: list(`
+      The water level rises and falls with a slow, irregular rhythm.|
+      Someone has painted arrows along the walls, all pointing deeper.|
+      The brickwork is stained with years of flooding.|
+      A strange smell hangs over a section of unusually clear water.|
+      The room has been divided into several small living spaces.|
+      Something has recently dragged itself through the sludge.
+    `),
+    corridors: list(`
+      A narrow brick passage with water running along both walls.|
+      A submerged tunnel with iron handholds fixed to the ceiling.|
+      A service passage lined with broken pipes.|
+      A wide drainage channel crossed by unstable wooden platforms.
+    `),
+    sights: list(`
+      lantern light reflecting off filthy water|rats gathering on dry ledges|
+      green slime coating the brickwork|floating debris|distant shafts of streetlight
+    `),
+    sounds: list(`
+      water rushing through pipes|rats squealing in the darkness|
+      distant footsteps above|a pump struggling to turn|
+      muffled voices behind brickwork
+    `),
+    smells: list(`
+      stagnant water|rotting food|chemical waste|wet brick|animal musk
+    `),
+  },
+
+  // ------------------------------------------------
+  // TEMPLE
+  // ------------------------------------------------
+  temple: {
+    purposes: list(`
+      Pilgrim dormitory|Sacred relic chamber|Heretic's cell|
+      Prayer archive|Divination chamber|Initiation hall|
+      Consecration room|Priesthood council chamber|Sacrifice preparation room|
+      Forbidden scripture vault
+    `),
+    features: list(`
+      A stone altar covered in fresh flowers and old blood|
+      A golden mask hanging above a sealed doorway|
+      Rows of kneeling statues facing a blank wall|
+      A bell suspended inside a glass case|
+      A ceremonial blade embedded in a stone pedestal|
+      A basin filled with perfectly clear water|
+      A collection of prayer tablets with several names erased|
+      A mural showing a god being dragged beneath the earth|
+      A collection of candles burning with black flames|
+      A priest's robes arranged around an empty chair|
+      A stone idol with a removable face|
+      A prayer wheel that turns without being touched
+    `),
+    descriptions: list(`
+      The room is filled with the faint sound of distant chanting.|
+      Every statue has been deliberately damaged in the same place.|
+      The walls are covered in layers of prayers written by different hands.|
+      The floor is worn smooth where countless people once knelt.|
+      A strange warmth surrounds the central altar.|
+      The room feels peaceful, but something about it is deeply unsettling.
+    `),
+    corridors: list(`
+      A processional walkway lined with kneeling statues.|
+      A narrow passage covered in religious inscriptions.|
+      A colonnade where every pillar bears a different holy symbol.|
+      A stairway descending beneath a massive stone altar.
+    `),
+    sights: list(`
+      golden religious icons|black candle flames|colourful prayer ribbons|
+      glowing scripture|shadows shaped like kneeling figures
+    `),
+    sounds: list(`
+      distant hymns|a bell ringing once|soft prayers from empty rooms|
+      the scraping of stone idols|a choir singing in reverse
+    `),
+    smells: list(`
+      sacred oils|burning herbs|old parchment|sweet incense|smoke from ritual fires
+    `),
+  },
+
+  // ------------------------------------------------
+  // FORTRESS
+  // ------------------------------------------------
+  fortress: {
+    purposes: list(`
+      Officers' quarters|Signal room|Siege engine workshop|
+      Prisoner interrogation room|Banner storage|Supply depot|
+      Map archive|Training arena|Royal guard chamber|Secret escape tunnel
+    `),
+    features: list(`
+      A heavy iron gate bent inward|A broken siege engine|
+      A table covered in battle plans|A rack of shields bearing different crests|
+      A row of empty prison cells|A signal horn mounted on the wall|
+      A stone fireplace filled with discarded weapons|
+      A collapsed section of battlement|A collection of captured enemy banners|
+      A locked chest containing military orders|
+      A wooden training dummy riddled with arrows|
+      A rusted suit of armour bearing a noble's insignia
+    `),
+    descriptions: list(`
+      The room has been converted into a defensive position.|
+      Scratches on the walls show where furniture once stood.|
+      A battle map remains spread across a table.|
+      The floor is littered with broken arrows and discarded shields.|
+      Someone has recently repaired the barricades.|
+      The room smells of damp leather and old smoke.
+    `),
+    corridors: list(`
+      A narrow defensive passage with arrow slits.|
+      A broad stairway leading to the upper battlements.|
+      A corridor reinforced with heavy wooden supports.|
+      A wall walk exposed to the elements.
+    `),
+    sights: list(`
+      faded military banners|sunlight through arrow slits|rusted weapons|
+      collapsed battlements|distant signal fires
+    `),
+    sounds: list(`
+      wind through arrow slits|loose armour rattling|distant marching|
+      the creak of a damaged gate|a horn sounding far away
+    `),
+    smells: list(`
+      damp leather|old smoke|rusted iron|stale provisions|wet timber
+    `),
+  },
+
+  // ------------------------------------------------
+  // MINE
+  // ------------------------------------------------
+  mine: {
+    purposes: list(`
+      Ore sorting room|Explosives store|Underground foundry|
+      Surveyor's office|Miner's infirmary|Abandoned lift station|
+      Gem storage|Underground reservoir|Collapsed excavation|
+      Mining equipment depot
+    `),
+    features: list(`
+      A mining cart filled with unusual bones|A broken lift platform|
+      A pile of discarded pickaxes|A warning sign covered in claw marks|
+      A wooden support beam slowly bending under pressure|
+      A collection of ore samples labelled by hand|
+      A collapsed tunnel with fresh air escaping through the rubble|
+      A rusted drilling machine|A large unexploded mining charge|
+      A miners' ledger with the final page torn out|
+      A deep shaft with a broken ladder|A vein of strangely coloured ore
+    `),
+    descriptions: list(`
+      The walls are marked with layers of mining measurements.|
+      Wooden supports groan under the weight of the stone above.|
+      The air is thick with fine mineral dust.|
+      Several mining carts have been abandoned mid-journey.|
+      A distant rumbling suggests that the mine is still shifting.|
+      The walls glitter with small fragments of exposed ore.
+    `),
+    corridors: list(`
+      A mine tunnel reinforced with rotting timber.|
+      A narrow track following an abandoned ore cart railway.|
+      A steep shaft with a rusted ladder.|
+      A wide excavation where the ceiling has partially collapsed.
+    `),
+    sights: list(`
+      glimmering ore veins|dusty lantern light|rusted mining machinery|
+      wooden support beams|deep shafts disappearing below
+    `),
+    sounds: list(`
+      distant pickaxe strikes|creaking timber|loose stones falling|
+      chains rattling in a lift shaft|a deep underground rumble
+    `),
+    smells: list(`
+      mineral dust|wet timber|lamp oil|metallic water|old explosives
+    `),
+  },
+
+  // ------------------------------------------------
+  // ARCANE
+  // ------------------------------------------------
+  arcane: {
+    purposes: list(`
+      Spell research laboratory|Summoning chamber|Magical containment room|
+      Enchantment workshop|Planar observatory|Spell component store|
+      Apprentice classroom|Teleportation chamber|Forbidden library|
+      Magical experiment vault
+    `),
+    features: list(`
+      A floating book chained to a lectern|A circle of candles burning underwater|
+      A glass tank containing a swirling miniature storm|
+      A collection of bottled shadows|A spellbook chained to the ceiling|
+      A crystal sphere showing an unfamiliar landscape|
+      A desk covered in unfinished magical diagrams|
+      A teleportation circle with one missing symbol|
+      A collection of enchanted masks|A cage containing a flickering humanoid outline|
+      A collection of levitating stones|A mirror showing a different room
+    `),
+    descriptions: list(`
+      Magic hangs in the air like static before a storm.|
+      The room appears to shift slightly whenever you look away.|
+      Loose objects drift slowly above the floor.|
+      The walls are covered in overlapping magical diagrams.|
+      A strange pressure builds whenever someone speaks.|
+      The air smells faintly of lightning and burnt parchment.
+    `),
+    corridors: list(`
+      A passage lined with glowing magical runes.|
+      A corridor that bends at impossible angles.|
+      A walkway suspended above a swirling magical void.|
+      A narrow passage filled with floating books and scrolls.
+    `),
+    sights: list(`
+      floating runes|glowing crystal orbs|shimmering magical barriers|
+      shifting geometric patterns|strange colours moving across the walls
+    `),
+    sounds: list(`
+      magical humming|whispered incantations|crackling energy|
+      the turning of unseen pages|a bell ringing inside your head
+    `),
+    smells: list(`
+      ozone|burnt parchment|strange flowers|hot glass|incense and metal
+    `),
+  },
+
+  // ------------------------------------------------
+  // LAIR
+  // ------------------------------------------------
+  lair: {
+    purposes: list(`
+      Hoard chamber|Trophy gallery|Hatchery|Feeding chamber|
+      Dragon's private quarters|Treasure sorting room|
+      Servant creature den|Ancient nest|Tactical overlook|
+      Tribute collection chamber
+    `),
+    features: list(`
+      A massive claw embedded in the stone|A mound of coins covering the floor|
+      A cracked dragon egg|A collection of polished shields|
+      A huge nest made from bones and stolen valuables|
+      A stone pillar melted by dragon fire|A collection of trophies from defeated adventurers|
+      A giant drinking bowl|A hoard sorted into neat piles|
+      A skeleton wearing a crown of gold|A huge claw-marked doorway|
+      A collection of tribute offerings
+    `),
+    descriptions: list(`
+      The floor is scarred by something incredibly heavy moving through the room.|
+      A layer of gold dust covers every surface.|
+      The air is warm enough to make breathing uncomfortable.|
+      Something has dragged a huge object across the floor.|
+      The walls are covered in deep claw marks.|
+      The room smells of smoke, old blood and precious metals.
+    `),
+    corridors: list(`
+      A wide passage scorched by repeated blasts of fire.|
+      A sloping tunnel lined with enormous claw marks.|
+      A narrow ledge overlooking a vast treasure chamber.|
+      A tunnel large enough for something enormous to crawl through.
+    `),
+    sights: list(`
+      glittering treasure|burnt stone|enormous claw marks|
+      golden reflections|the glint of scales in distant darkness
+    `),
+    sounds: list(`
+      heavy breathing|coins shifting under enormous weight|
+      deep growling|the crackle of distant flames|wings moving in the dark
+    `),
+    smells: list(`
+      sulphur|smoke|hot stone|old blood|scorched treasure
+    `),
+  },
+
+  // ------------------------------------------------
+  // FROST
+  // ------------------------------------------------
+  frost: {
+    purposes: list(`
+      Ice sculpture gallery|Frozen reservoir|Winter chapel|
+      Cold storage vault|Glacier observatory|Frozen barracks|
+      Ice prison|Snow burial chamber|Frost giant's hall|
+      Ancient preservation room
+    `),
+    features: list(`
+      A frozen waterfall suspended in mid-flow|A figure trapped inside clear ice|
+      A frozen fountain|A collection of ice-carved statues|
+      A frost-covered throne|A frozen campfire with smoke trapped inside|
+      A frozen weapon embedded in the floor|A wall of ice containing trapped bones|
+      A frozen ship's bell|A collection of preserved food stores|
+      A frozen staircase|A huge icicle hanging above a stone altar
+    `),
+    descriptions: list(`
+      Every surface is coated in thick frost.|
+      The cold is intense enough to make exposed skin ache.|
+      The ice beneath your feet is surprisingly clear.|
+      Something moves beneath the frozen floor.|
+      The room is perfectly preserved, as though time stopped here.|
+      A thin layer of snow covers objects that should be indoors.
+    `),
+    corridors: list(`
+      A narrow tunnel carved through solid ice.|
+      A slippery passage beneath a frozen waterfall.|
+      A stairway covered in thick frost.|
+      A corridor where frozen figures line the walls.
+    `),
+    sights: list(`
+      blue ice walls|frozen figures|drifting snowflakes|frost-covered statues|
+      pale light beneath the ice
+    `),
+    sounds: list(`
+      ice cracking|wind howling through frozen passages|distant creaking|
+      water moving beneath ice|the snap of freezing stone
+    `),
+    smells: list(`
+      clean cold air|frozen earth|old snow|damp wool|sharp mineral ice
+    `),
+  },
+
+  // ------------------------------------------------
+  // FORGE
+  // ------------------------------------------------
+  forge: {
+    purposes: list(`
+      Weapon testing chamber|Metal casting room|Forge workers' quarters|
+      Rune engraving station|Molten metal reservoir|Armoury|
+      Furnace control room|Smithing archive|Fire elemental containment|
+      Masterwork storage vault
+    `),
+    features: list(`
+      A massive hammer suspended by chains|A collection of unfinished weapons|
+      A pool of molten metal|A furnace with a sealed iron door|
+      A broken mechanical smith|A wall of weapon moulds|
+      A cooling trough filled with black water|A collection of glowing runes|
+      A stone statue with molten metal running through its veins|
+      A set of enormous iron tongs|A broken bellows system|
+      A sword embedded in a block of cooled magma
+    `),
+    descriptions: list(`
+      The heat is intense enough to distort the air.|
+      The walls are stained black with years of soot.|
+      Every metal surface is warm to the touch.|
+      Sparks drift through the room despite the absence of workers.|
+      The floor is covered in old slag and broken tools.|
+      A steady glow comes from beneath the floor.
+    `),
+    corridors: list(`
+      A heated iron walkway above a magma channel.|
+      A passage lined with enormous cooling pipes.|
+      A soot-covered stair leading towards the furnaces.|
+      A narrow gallery overlooking the main forge.
+    `),
+    sights: list(`
+      rivers of molten metal|glowing furnace mouths|floating sparks|
+      enormous iron chains|red light reflecting off black stone
+    `),
+    sounds: list(`
+      hammering metal|roaring furnaces|hissing steam|clanging chains|
+      the grinding of enormous machinery
+    `),
+    smells: list(`
+      hot iron|coal smoke|molten metal|scorched leather|burnt oil
+    `),
+  },
+
+  // ------------------------------------------------
+  // MANOR
+  // ------------------------------------------------
+  manor: {
+    purposes: list(`
+      Wine tasting room|Housekeeper's office|Private study|
+      Children's playroom|Servants' dormitory|Family archive|
+      Conservatory|Hidden chapel|Butler's quarters|Taxidermy gallery
+    `),
+    features: list(`
+      A dining table set for people who are not there|
+      A portrait with one face scratched out|
+      A music box playing from inside a locked cabinet|
+      A collection of antique dolls|A mirror covered in fingerprints|
+      A fireplace containing a child's shoes|
+      A row of wine bottles with names written on them|
+      A staircase leading to a bricked-up doorway|
+      A rocking horse that moves on its own|
+      A locked writing desk|A chandelier hanging unusually low|
+      A collection of letters tied with black ribbon
+    `),
+    descriptions: list(`
+      The furniture is arranged as though a gathering is about to begin.|
+      A faint smell of perfume lingers in the air.|
+      Every portrait appears to be watching the doorway.|
+      The room has been carefully preserved, but the dust is disturbed.|
+      A chair rocks gently beside an empty fireplace.|
+      The wallpaper is decorated with patterns that resemble faces.
+    `),
+    corridors: list(`
+      A passage lined with portraits of unfamiliar family members.|
+      A servants' corridor hidden behind wooden panelling.|
+      A narrow cellar stair with a worn velvet runner.|
+      A hallway where every door is slightly ajar.
+    `),
+    sights: list(`
+      candlelit portraits|heavy velvet curtains|dusty chandeliers|
+      pale figures reflected in glass|moonlight through stained windows
+    `),
+    sounds: list(`
+      a music box playing softly|footsteps overhead|a clock ticking irregularly|
+      a door closing somewhere distant|quiet laughter from an empty room
+    `),
+    smells: list(`
+      old perfume|dusty velvet|beeswax|stale wine|dried flowers
+    `),
+  },
+
+  // ------------------------------------------------
+  // JUNGLE
+  // ------------------------------------------------
+  jungle: {
+    purposes: list(`
+      Rain altar|Beast keeper's chamber|Tomb of the first king|
+      Star observation room|Sacred seed vault|Jaguar priest's quarters|
+      Water clock chamber|Ritual dance hall|Ancient greenhouse|Poison garden
+    `),
+    features: list(`
+      A stone idol covered in flowering vines|A giant stone bowl filled with rainwater|
+      A nest of enormous jungle birds|A wall covered in colourful feathers|
+      A staircase swallowed by tree roots|A stone calendar with missing pieces|
+      A pool filled with bright poisonous flowers|A carved serpent with gemstone eyes|
+      A collection of ceremonial masks|A giant stone hand emerging from the floor|
+      A tree growing through a collapsed roof|A shrine covered in fresh offerings
+    `),
+    descriptions: list(`
+      Thick vines have forced their way through the stonework.|
+      The air is hot and heavy with moisture.|
+      Bright flowers grow from cracks in the ancient floor.|
+      The walls are covered in faded paintings of a forgotten civilisation.|
+      Insects swarm around a patch of warm stone.|
+      A distant animal call echoes through the ruins.
+    `),
+    corridors: list(`
+      A passage swallowed by thick roots.|
+      A stone walkway beneath a canopy of hanging vines.|
+      A stairway descending into a flooded courtyard.|
+      A narrow tunnel decorated with carved animal faces.
+    `),
+    sights: list(`
+      bright jungle flowers|hanging vines|stone idols|darting lizards|
+      shafts of sunlight through thick foliage
+    `),
+    sounds: list(`
+      buzzing insects|distant animal calls|falling water|birds screeching|
+      branches creaking under unseen weight
+    `),
+    smells: list(`
+      wet leaves|tropical flowers|rotting fruit|fresh rain|rich jungle soil
+    `),
+  },
+
+  // ------------------------------------------------
+  // SUNKEN
+  // ------------------------------------------------
+  sunken: {
+    purposes: list(`
+      Drowned library|Tidal observatory|Submerged treasury|
+      Coral shrine|Shipwright's workshop|Sailors' barracks|
+      Flooded prison|Pearl sorting room|Sea creature nursery|
+      Ancient navigation chamber
+    `),
+    features: list(`
+      A stone ship's wheel mounted on the wall|A collection of barnacle-covered helmets|
+      A giant pearl resting on a stone pedestal|
+      A flooded staircase leading to a dry room|
+      A broken statue surrounded by colourful fish|
+      A ship's mast protruding through the ceiling|
+      A collection of glass bottles containing seawater|
+      A coral-covered throne|A massive shell embedded in the floor|
+      A collection of ancient navigation instruments|
+      A shipwreck trapped inside a magical bubble|
+      A stone chest chained to the seabed
+    `),
+    descriptions: list(`
+      Water drips constantly from the ceiling.|
+      The chamber is filled with a soft blue glow.|
+      Seaweed drifts through the room despite the absence of currents.|
+      The water is unusually warm.|
+      Something moves just beyond the edge of visibility.|
+      The walls are covered in faded paintings of ships and sea creatures.
+    `),
+    corridors: list(`
+      A submerged passage lined with coral.|
+      A narrow tunnel where the water reaches the ceiling.|
+      A broken stone walkway beneath shallow water.|
+      A flooded gallery with air trapped beneath the ceiling.
+    `),
+    sights: list(`
+      glowing coral|schools of silver fish|blue underwater light|
+      drifting seaweed|distant silhouettes beneath the water
+    `),
+    sounds: list(`
+      distant whale calls|bubbles rising through stone cracks|
+      water rushing through tunnels|the groan of shifting masonry|
+      muffled singing beneath the waves
+    `),
+    smells: list(`
+      saltwater|rotting seaweed|wet stone|old fish|brine
+    `),
+  },
+
+  // ------------------------------------------------
+  // INFERNAL
+  // ------------------------------------------------
+  infernal: {
+    purposes: list(`
+      Infernal court|Soul processing chamber|Demon summoning pit|
+      Torturer's quarters|Hellfire foundry|Contract negotiation room|
+      Punishment chamber|Damnation archive|Fiend barracks|Offering vault
+    `),
+    features: list(`
+      A throne made from fused human faces|A desk covered in signed contracts|
+      A chain disappearing into a crack in the ceiling|
+      A furnace filled with blue flames|A cage suspended above a pit|
+      A stone statue with a moving shadow|A scale weighing a human skull|
+      A collection of sealed soul jars|A table set for an impossible feast|
+      A doorway surrounded by burning runes|
+      A pile of broken holy symbols|A black mirror framed in bone
+    `),
+    descriptions: list(`
+      The air tastes of ash and old copper.|
+      The room is arranged with unsettling precision.|
+      Shadows stretch towards the nearest source of light.|
+      The walls appear to be made from dark, polished bone.|
+      A low heat radiates from the floor.|
+      The smell of smoke lingers despite the absence of fire.
+    `),
+    corridors: list(`
+      A black stone passage lined with burning braziers.|
+      A bridge suspended above a sea of red light.|
+      A narrow corridor with chains hanging from the ceiling.|
+      A tunnel where the walls pulse like a living thing.
+    `),
+    sights: list(`
+      black flames|red glowing cracks|twisted iron statues|
+      floating embers|distant silhouettes behind burning glass
+    `),
+    sounds: list(`
+      chains dragging across stone|distant screams|polite whispers|
+      crackling fire|the scratching of quills across parchment
+    `),
+    smells: list(`
+      brimstone|burnt sugar|hot iron|smoke|rotting flowers
+    `),
+  },
+
+  // ------------------------------------------------
+  // FEYWILD
+  // ------------------------------------------------
+  feywild: {
+    purposes: list(`
+      Fairy market|Dreaming chamber|Enchanted orchard|
+      Court of riddles|Memory garden|Dancing hall|
+      Stolen moments archive|Moonwell|Fey queen's parlour|
+      Lost children nursery
+    `),
+    features: list(`
+      A tree bearing glass fruit|A tiny door built into a mushroom|
+      A fountain filled with glowing flower petals|
+      A table set for a feast of impossible food|
+      A collection of bottled memories|A bridge made from woven hair|
+      A golden cage containing a sleeping butterfly|
+      A mirror that shows the viewer as a child|
+      A garden of flowers growing in perfect geometric patterns|
+      A clock with no hands|A throne made from living branches|
+      A collection of masks that whisper when touched
+    `),
+    descriptions: list(`
+      The room smells of summer rain and ripe fruit.|
+      The walls shimmer as though seen through water.|
+      The floor is covered in soft moss and tiny flowers.|
+      A warm breeze moves through the room without an obvious source.|
+      The room feels familiar, though you are certain you have never been here.|
+      Time seems to pass differently within the chamber.
+    `),
+    corridors: list(`
+      A winding path beneath glowing branches.|
+      A passage lined with enormous mushrooms.|
+      A bridge of woven roots over a glittering stream.|
+      A hallway that changes its decorations as you walk.
+    `),
+    sights: list(`
+      glowing flowers|floating petals|golden fireflies|silver branches|
+      shifting colours across the walls
+    `),
+    sounds: list(`
+      distant laughter|fiddle music|singing birds|soft bells|
+      the sound of someone calling your name
+    `),
+    smells: list(`
+      honeysuckle|fresh rain|wild berries|sweet grass|crushed flowers
+    `),
+  },
+
+  // ------------------------------------------------
+  // CLOCKWORK
+  // ------------------------------------------------
+  clockwork: {
+    purposes: list(`
+      Power distribution room|Automaton repair bay|Timekeeping chamber|
+      Mechanical archive|Gear storage|Pressure regulation room|
+      Prototype testing chamber|Control booth|Steam filtration room|
+      Precision workshop
+    `),
+    features: list(`
+      A wall of rotating brass gears|A mechanical arm holding a quill|
+      A glass tank filled with tiny moving machines|
+      A broken automaton trying to repair itself|
+      A huge clock with several missing hands|
+      A mechanical bird trapped inside a cage|
+      A conveyor belt carrying identical masks|
+      A row of mechanical eyes tracking movement|
+      A brass statue that moves one inch every minute|
+      A control panel with hundreds of levers|
+      A mechanical heart suspended in a glass case|
+      A set of gears turning despite having no power source
+    `),
+    descriptions: list(`
+      Everything moves in precise, repeating patterns.|
+      The room is filled with the steady rhythm of machinery.|
+      A series of gears stop turning as you enter.|
+      Steam escapes through narrow gaps in the walls.|
+      The floor vibrates with the movement of machines below.|
+      Every object appears to have been carefully measured and aligned.
+    `),
+    corridors: list(`
+      A brass passage with moving walls.|
+      A narrow service tunnel beneath a mechanical floor.|
+      A suspended walkway between enormous gears.|
+      A corridor lined with pipes carrying pressurised steam.
+    `),
+    sights: list(`
+      rotating brass mechanisms|flashing warning lights|moving metal arms|
+      clouds of steam|glowing control panels
+    `),
+    sounds: list(`
+      ticking gears|clanging metal|hissing steam|mechanical chimes|
+      the grinding of enormous cogs
+    `),
+    smells: list(`
+      machine oil|hot metal|coal smoke|ozone|polished brass
+    `),
+  },
+};
+
+// Apply all expansions to the existing themes.
+for (const theme of DUNGEON_THEMES) {
+  const expansion = THEME_EXPANSIONS[theme.id];
+  if (!expansion) continue;
+
+  for (const key of Object.keys(expansion) as (keyof ThemeExpansion)[]) {
+    const additions = expansion[key];
+    if (additions) {
+      (theme[key] as string[]).push(...additions);
+    }
+  }
+}
+
 export const getTheme = (id: string): DungeonTheme =>
   DUNGEON_THEMES.find(theme => theme.id === id) ?? DUNGEON_THEMES[0]!;

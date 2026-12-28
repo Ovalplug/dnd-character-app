@@ -17,11 +17,22 @@ export type RoomDoor = {
 
 /** Suggested rules for each door. `action` names what gets the party past one that stops them. */
 export const DOOR_INFO: Record<DoorKind, { summary: string; action?: string }> = {
-  open: { summary: 'Open passage with no door.' },
-  curtain: { summary: 'Heavy curtain. Blocks sight but not sound.' },
-  wooden: { summary: 'Unlocked wooden door. To break: DC 15 Strength, AC 15, 18 HP.' },
-  iron: { summary: 'Unlocked iron door, heavy and loud. To break: DC 22 Strength, AC 19, 30 HP.' },
-  stone: { summary: 'Stone slab. DC 15 Strength to shove open, AC 17, 40 HP.' },
+  // Basic doors
+  open: {
+    summary: 'Open passage with no door.',
+  },
+  curtain: {
+    summary: 'Heavy curtain. Blocks sight but not sound.',
+  },
+  wooden: {
+    summary: 'Unlocked wooden door. To break: DC 15 Strength, AC 15, 18 HP.',
+  },
+  iron: {
+    summary: 'Unlocked iron door, heavy and loud. To break: DC 22 Strength, AC 19, 30 HP.',
+  },
+  stone: {
+    summary: 'Stone slab. DC 15 Strength to shove open, AC 17, 40 HP.',
+  },
   portcullis: {
     summary: 'Seen and shot through. Find the lever, or DC 20 Strength to lift. AC 19, 27 HP.',
     action: 'Raise',
@@ -45,6 +56,105 @@ export const DOOR_INFO: Record<DoorKind, { summary: string; action?: string }> =
   secret: {
     summary: 'Hidden. DC 15 Wisdom (Perception) or Intelligence (Investigation) to find.',
     action: 'Reveal',
+  },
+  // Additional physical doors
+  reinforced: {
+    summary: 'Reinforced wooden door with iron bands. DC 20 Strength to break, AC 17, 27 HP.',
+    action: 'Break',
+  },
+  rusted_iron: {
+    summary: 'Heavily rusted iron door. DC 18 Strength to force open. Makes considerable noise.',
+    action: 'Force',
+  },
+  double: {
+    summary: 'Large double doors. Unlocked, but heavy. DC 15 Strength to open quietly.',
+    action: 'Open',
+  },
+  hatch: {
+    summary: 'Floor or ceiling hatch. May be concealed beneath debris or furniture.',
+    action: 'Open',
+  },
+  trapdoor: {
+    summary: 'Concealed floor entrance. DC 15 Perception or Investigation to find.',
+    action: 'Reveal',
+  },
+  sliding: {
+    summary: 'Heavy sliding door running along a track. DC 15 Strength to move if jammed.',
+    action: 'Slide',
+  },
+  heavy_wooden: {
+    summary: 'Thick oak door, often reinforced. DC 18 Strength to break, AC 16, 25 HP.',
+    action: 'Break',
+  },
+  grate: {
+    summary:
+      'Metal grate allowing visibility and airflow. DC 15 Strength to bend or force. AC 18, 20 HP.',
+    action: 'Force',
+  },
+
+  // Mechanically interesting doors
+  pressure_sealed: {
+    summary:
+      'Sealed by pressure or a mechanical locking system. Requires finding and operating the release mechanism.',
+    action: 'Release',
+  },
+  timed_lock: {
+    summary: 'Lock disengages periodically. Requires timing the mechanism or finding its controls.',
+    action: 'Disable',
+  },
+  trapped: {
+    summary: 'Door contains a concealed trap triggered when opened. DC 15 Perception to detect.',
+    action: 'Disarm',
+  },
+  alarm: {
+    summary: 'Opening the door triggers a loud alarm unless disabled first.',
+    action: 'Disable',
+  },
+  one_way: {
+    summary: 'Opens only from one side. The opposite side has no visible handle or mechanism.',
+    action: 'Bypass',
+  },
+  illusion: {
+    summary:
+      'Appears to be a solid wall or ordinary doorway. DC 15 Investigation to recognise the illusion.',
+    action: 'Disbelieve',
+  },
+  living: {
+    summary:
+      'A living wooden or organic door that reacts to touch. May require persuasion, magic or feeding.',
+    action: 'Appease',
+  },
+  runic: {
+    summary: 'Inscribed with magical runes. Opening it requires solving its magical condition.',
+    action: 'Solve',
+  },
+
+  // Magical doors
+  elemental: {
+    summary:
+      'Sealed by an elemental barrier. Requires an appropriate elemental interaction or dispelling magic.',
+    action: 'Dispel',
+  },
+  warded: {
+    summary: 'Protected by an arcane ward. DC 17 Intelligence (Arcana) to disable.',
+    action: 'Disable',
+  },
+  illusionary: {
+    summary: 'Magical doorway concealing the true passage or its appearance.',
+    action: 'Reveal',
+  },
+  teleporting: {
+    summary:
+      'Passing through transports creatures to another location. Destination may be unknown.',
+    action: 'Traverse',
+  },
+  cursed: {
+    summary: 'Opening the door places a curse on whoever touches it.',
+    action: 'Unseal',
+  },
+  sentient: {
+    summary: 'An intelligent door that speaks and demands something before opening.',
+    action: 'Negotiate',
   },
 };
 

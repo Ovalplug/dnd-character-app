@@ -1136,7 +1136,29 @@ export type DoorKind =
   | 'locked'
   | 'stuck'
   | 'arcane'
-  | 'secret';
+  | 'secret'
+  | 'reinforced'
+  | 'rusted_iron'
+  | 'double'
+  | 'hatch'
+  | 'trapdoor'
+  | 'sliding'
+  | 'heavy_wooden'
+  | 'grate'
+  | 'pressure_sealed'
+  | 'timed_lock'
+  | 'trapped'
+  | 'alarm'
+  | 'one_way'
+  | 'illusion'
+  | 'living'
+  | 'runic'
+  | 'elemental'
+  | 'warded'
+  | 'illusionary'
+  | 'teleporting'
+  | 'cursed'
+  | 'sentient';
 
 export type DungeonCorridor = AreaContent & {
   id: string;
