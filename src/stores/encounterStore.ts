@@ -9,14 +9,16 @@ import {
 } from '../database/db';
 import type { EncounterCreature, Monster } from '../types';
 
+export const averageHp = (monster: Monster): number =>
+  typeof monster.hp === 'number'
+    ? monster.hp
+    : typeof monster.hp === 'object' && monster.hp.average
+    ? monster.hp.average
+    : 0;
+
 /** Fresh combatants ready for the encounter runner. */
 export function toEncounterCreatures(monster: Monster, howMany: number): EncounterCreature[] {
-  const monsterHp =
-    typeof monster.hp === 'number'
-      ? monster.hp
-      : typeof monster.hp === 'object' && monster.hp.average
-      ? monster.hp.average
-      : 0;
+  const monsterHp = averageHp(monster);
   return Array.from({ length: howMany }, (_, i) => ({
     ...structuredClone(JSON.parse(JSON.stringify(monster))),
     initiative: 0,

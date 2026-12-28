@@ -7,6 +7,7 @@ import type {
   Backpack,
   CustomItem,
   SavedCreation,
+  DungeonPlayState,
 } from '../types';
 
 export type Character = playerCharacter;
@@ -265,4 +266,14 @@ export async function getSavedCreation(id: string): Promise<SavedCreation | unde
 
 export async function deleteSavedCreation(id: string): Promise<void> {
   await db.savedCreations.delete(id);
+}
+
+/** Records play progress without touching the dungeon or its updated time. */
+export async function savePlayState(id: string, play: DungeonPlayState): Promise<void> {
+  await db.savedCreations
+    .where('id')
+    .equals(id)
+    .modify(creation => {
+      if (creation.type === 'dungeon') creation.play = play;
+    });
 }

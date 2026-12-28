@@ -49,6 +49,7 @@
           {
             'map__area--selected': room.id === selectedId,
             'map__area--locked': !playerView && room.locked,
+            'map__room--unexplored': play && !play.visited.includes(room.id),
           },
         ]"
         role="button"
@@ -90,7 +91,7 @@
         v-for="door in doors"
         :key="door.key"
         class="map__door"
-        :class="`map__door--${door.kind}`"
+        :class="[`map__door--${door.kind}`, { 'map__door--opened': door.opened }]"
         v-bind="door.rect"
       />
 
@@ -105,15 +106,25 @@
         >
           {{ marker.text }}
         </text>
+        <g v-for="label in doorLabels" :key="label.key" class="map__label">
+          <circle :cx="label.x" :cy="label.y" :r="CELL * 0.6" />
+          <text :x="label.x" :y="label.y">{{ label.text }}</text>
+        </g>
       </template>
+
+      <g v-if="party" class="map__party" role="img" aria-label="The party is here">
+        <circle :cx="party.x" :cy="party.y" :r="CELL * 0.65" />
+        <text :x="party.x" :y="party.y">P</text>
+      </g>
     </svg>
   </div>
 </template>
 
 <script setup lang="ts">
   import { computed } from 'vue';
+  import { doorWall, roomDoors } from './doors';
   import type { Cell } from './dungeonLayout';
-  import { containsCell, labelPoint, pillarPoints, roomPaths } from './roomShapes';
+  import { labelPoint, pillarPoints, roomPaths } from './roomShapes';
   import type { AreaContent, Dungeon, DungeonCorridor, DungeonRoom } from '../../types';
 
   const CELL = 16;
@@ -123,6 +134,8 @@
     selectedId?: string;
     playerView: boolean;
     zoom: number;
+    /** Shows where the party is and what they have explored. */
+    play?: { roomId: string; visited: string[]; opened: string[] };
   }>();
   const emit = defineEmits<{ select: [id: string] }>();
 
@@ -168,11 +181,12 @@
 
   function doorRect([x, y]: Cell, room: DungeonRoom) {
     const thin = 4;
-    if (containsCell(room, x - 1, y) || containsCell(room, x + 1, y)) {
-      const edge = containsCell(room, x - 1, y) ? x : x + 1;
+    const wall = doorWall([x, y], room);
+    if (wall === 'east' || wall === 'west') {
+      const edge = wall === 'east' ? x : x + 1;
       return { x: edge * CELL - thin / 2, y: y * CELL + 2, width: thin, height: CELL - 4 };
     }
-    const edge = containsCell(room, x, y - 1) ? y : y + 1;
+    const edge = wall === 'south' ? y : y + 1;
     return { x: x * CELL + 2, y: edge * CELL - thin / 2, width: CELL - 4, height: thin };
   }
 
@@ -190,12 +204,34 @@
             key: `${corridor.id}-${roomId}`,
             // Players see a locked or stuck door as an ordinary one.
             kind: props.playerView ? 'wooden' : corridor.door,
+            opened: !!props.play?.opened.includes(corridor.id),
             rect: doorRect(cell, room),
           },
         ];
       });
     })
   );
+
+  // Letter the doors of the selected room to match the list beside the map.
+  const doorLabels = computed(() => {
+    const labels = new Map<string, { key: string; text: string; x: number; y: number }>();
+    for (const { cell, letter } of roomDoors(props.dungeon, props.selectedId ?? '')) {
+      if (!cell) continue;
+      const key = String(cell);
+      const existing = labels.get(key);
+      if (existing) existing.text += letter;
+      else {
+        const [x, y] = cell;
+        labels.set(key, { key, text: letter, x: (x + 0.5) * CELL, y: (y + 0.5) * CELL });
+      }
+    }
+    return [...labels.values()];
+  });
+
+  const party = computed(() => {
+    const shape = props.play && shapes.value.get(props.play.roomId);
+    return shape && { x: shape.label.x, y: shape.label.y - CELL };
+  });
 
   const corridorMarkers = computed(() =>
     props.dungeon.corridors.flatMap(corridor => {
@@ -298,6 +334,46 @@
   .map__door--secret,
   .map__door--curtain {
     fill: var(--color-muted);
+  }
+
+  .map__door--opened {
+    fill: var(--color-bg);
+    stroke: var(--color-accent);
+    stroke-width: 1;
+  }
+
+  .map__label,
+  .map__party {
+    pointer-events: none;
+  }
+
+  .map__label circle {
+    fill: var(--color-surface);
+    stroke: var(--color-accent);
+    stroke-width: 2;
+  }
+
+  .map__party circle {
+    fill: var(--color-accent);
+    stroke: var(--color-text);
+    stroke-width: 2;
+  }
+
+  .map__label text,
+  .map__party text {
+    fill: var(--color-text);
+    font-size: 11px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .map__party text {
+    fill: var(--color-bg);
+  }
+
+  .map__room--unexplored {
+    opacity: 0.5;
   }
 
   .map__number,

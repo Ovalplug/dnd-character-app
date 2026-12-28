@@ -120,6 +120,14 @@
           </div>
           <div class="saved-card__actions">
             <button
+              v-if="creation.type === 'dungeon'"
+              type="button"
+              class="small-button"
+              @click="router.push(`/create/dungeon/${creation.id}/play`)"
+            >
+              ▶ Play
+            </button>
+            <button
               type="button"
               class="small-button"
               @click="editCreation(creation.id, creation.type)"

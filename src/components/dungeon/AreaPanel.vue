@@ -24,6 +24,30 @@
     </div>
 
     <template v-if="room">
+      <section class="dg-section">
+        <h3>🚪 Doors ({{ doors.length }})</h3>
+        <p v-if="!doors.length" class="dg-muted">No way in or out yet.</p>
+        <DoorCard
+          v-for="door in doors"
+          :key="door.corridor.id"
+          :door="door"
+          :sharing="sharingDoorway(doors, door)"
+        >
+          <label class="dg-field">
+            <span>Door type (both ends)</span>
+            <select v-model="door.corridor.door" :aria-label="`Type of door ${door.letter}`">
+              <option v-for="kind in DOOR_KINDS" :key="kind" :value="kind">{{ kind }}</option>
+            </select>
+          </label>
+          <button type="button" class="dg-btn" @click="emit('select', door.corridor.id)">
+            Edit corridor
+          </button>
+          <button type="button" class="dg-btn" @click="emit('select', door.other.id)">
+            Room {{ door.other.number }} →
+          </button>
+        </DoorCard>
+      </section>
+
       <label class="dg-field">
         <span>Name</span>
         <input v-model="room.name" type="text" />
@@ -80,6 +104,7 @@
           <option v-for="kind in DOOR_KINDS" :key="kind" :value="kind">{{ kind }}</option>
         </select>
       </label>
+      <p class="dg-muted">{{ DOOR_INFO[corridor.door].summary }}</p>
       <label class="dg-field">
         <span>Description (read aloud)</span>
         <textarea v-model="corridor.description" rows="3" />
@@ -199,21 +224,6 @@
 
     <section class="dg-section">
       <h3>Connections</h3>
-      <ul v-if="room && connections.length" class="dg-list">
-        <li v-for="link in connections" :key="link.id">
-          <button type="button" class="dg-link" @click="emit('select', link.id)">
-            Corridor to room {{ link.other }}
-          </button>
-          <button
-            type="button"
-            class="dg-btn"
-            :aria-label="`Go to room ${link.other}`"
-            @click="emit('select', link.otherId)"
-          >
-            Room {{ link.other }} →
-          </button>
-        </li>
-      </ul>
       <div v-if="corridor" class="dg-row">
         <button type="button" class="dg-btn" @click="emit('select', corridor.from)">
           Go to room {{ numberOf(corridor.from) }}
@@ -263,10 +273,12 @@
 
 <script setup lang="ts">
   import { computed, onMounted, ref } from 'vue';
+  import DoorCard from './DoorCard.vue';
   import EncounterEditor from './EncounterEditor.vue';
   import TrapEditor from './TrapEditor.vue';
   import TreasureEditor from './TreasureEditor.vue';
   import { useMonsterPoolStore } from '../../stores/monsterPoolStore';
+  import { DOOR_INFO, roomDoors, sharingDoorway } from './doors';
   import {
     addRoom,
     connectRooms,
@@ -329,16 +341,10 @@
   );
   const anchored = computed(() => !!room.value && isAnchored(dungeon.value, room.value.id));
 
-  const connections = computed(() =>
-    dungeon.value.corridors.flatMap(item => {
-      const otherId =
-        item.from === props.areaId ? item.to : item.to === props.areaId ? item.from : undefined;
-      return otherId ? [{ id: item.id, otherId, other: numberOf(otherId) }] : [];
-    })
-  );
+  const doors = computed(() => roomDoors(dungeon.value, props.areaId));
   const unconnected = computed(() =>
     dungeon.value.rooms.filter(
-      item => item.id !== props.areaId && !connections.value.some(link => link.otherId === item.id)
+      item => item.id !== props.areaId && !doors.value.some(door => door.other.id === item.id)
     )
   );
 

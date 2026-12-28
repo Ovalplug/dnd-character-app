@@ -96,6 +96,12 @@
           <button type="button" class="dg-btn dg-btn--primary" :disabled="saving" @click="save">
             {{ recordId ? 'Save changes' : 'Save dungeon' }}
           </button>
+          <template v-if="recordId">
+            <button type="button" class="dg-btn dg-btn--primary" :disabled="saving" @click="play">
+              ▶ Play
+            </button>
+            <button type="button" class="dg-btn" @click="exporting = true">Export PDF</button>
+          </template>
           <CopyButton :text="() => dungeonToText(dungeon!)" />
           <button type="button" class="dg-btn" :disabled="!undoStack.length" @click="undo">
             Undo generate
@@ -195,6 +201,7 @@
           <OverviewPanel v-else :key="generation" v-model:dungeon="dungeon" />
         </section>
       </div>
+      <ExportPdfDialog v-if="exporting" :dungeon="dungeon" @close="exporting = false" />
     </template>
   </ToolPage>
 </template>
@@ -208,6 +215,7 @@
   import CopyButton from './CopyButton.vue';
   import CreatureTypePicker from './CreatureTypePicker.vue';
   import DungeonMap from './DungeonMap.vue';
+  import ExportPdfDialog from './ExportPdfDialog.vue';
   import OverviewPanel from './OverviewPanel.vue';
   import { useCreatedContentStore } from '../../stores/createdContentStore';
   import { useMonsterPoolStore } from '../../stores/monsterPoolStore';
@@ -251,6 +259,7 @@
   const zoom = ref(1);
   const settingsOpen = ref(!recordId.value);
   const saving = ref(false);
+  const exporting = ref(false);
   const message = ref('');
   const detail = ref<HTMLElement>();
 
@@ -332,6 +341,8 @@
     const data = JSON.parse(snapshot) as Dungeon;
     const id = recordId.value || uuidv4();
     try {
+      // Editing a dungeon must not wipe the progress of a run in play.
+      const existing = await contentStore.getById(id);
       await contentStore.save({
         id,
         type: 'dungeon',
@@ -339,6 +350,7 @@
         createdAt: createdAt.value,
         updatedAt: Date.now(),
         data,
+        play: existing?.type === 'dungeon' ? existing.play : undefined,
       });
       savedSnapshot.value = snapshot;
       recordId.value = id;
@@ -350,6 +362,12 @@
     } finally {
       saving.value = false;
     }
+  }
+
+  async function play() {
+    if (dirty.value) await save();
+    // A failed save leaves the changes in place, with its message on screen.
+    if (!dirty.value) await router.push(`/create/dungeon/${recordId.value}/play`);
   }
 
   async function loadSaved(id: string) {

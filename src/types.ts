@@ -1027,6 +1027,8 @@ export type SavedNpc = SavedCreationBase & {
 export type SavedDungeon = SavedCreationBase & {
   type: 'dungeon';
   data: Dungeon;
+  /** Progress from play mode, kept apart so that the dungeon can be run again. */
+  play?: DungeonPlayState;
 };
 
 export type SavedCreation = SavedMonster | SavedNpc | SavedDungeon;
@@ -1188,6 +1190,26 @@ export type Dungeon = {
   overview: DungeonOverview;
   rooms: DungeonRoom[];
   corridors: DungeonCorridor[];
+};
+
+export type DungeonPlayState = {
+  /** Where the party is. */
+  roomId: string;
+  visited: string[];
+  /** Corridor ids whose doors have been opened. */
+  opened: string[];
+  /** Area ids whose encounter has been beaten. */
+  defeated: string[];
+  traps: Record<string, 'sprung' | 'disarmed'>;
+  /** Area ids whose treasure has been taken. */
+  looted: string[];
+  /** Damage dealt, keyed by area and creature. */
+  damage: Record<string, number>;
+  /** Index of the wandering encounter in play. */
+  wandering?: number;
+  notes: string;
+  /** Newest first. */
+  log: string[];
 };
 
 // ============================================================================

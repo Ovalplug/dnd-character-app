@@ -65,9 +65,10 @@
   import EncounterEditor from './EncounterEditor.vue';
   import { useMonsterPoolStore } from '../../stores/monsterPoolStore';
   import { creatureTypesFor, generateOverview } from './dungeonGenerator';
+  import { encounterSummary as summary } from './dungeonText';
   import { getTheme } from './themes';
   import './dungeonTools.css';
-  import type { Dungeon, PlannedEncounter } from '../../types';
+  import type { Dungeon } from '../../types';
 
   const dungeon = defineModel<Dungeon>('dungeon', { required: true });
   const poolStore = useMonsterPoolStore();
@@ -78,10 +79,6 @@
     level: dungeon.value.options.partyLevel,
     size: dungeon.value.options.partySize,
   }));
-
-  const summary = (encounter: PlannedEncounter) =>
-    encounter.monsters.map(monster => `${monster.count} × ${monster.name}`).join(', ') ||
-    'No creatures';
 
   function reroll() {
     dungeon.value.overview = generateOverview(dungeon.value.options, theme.value, {

@@ -1,3 +1,4 @@
+import { roomDoors } from './doors';
 import { getTheme } from './themes';
 import { COIN_KINDS, treasureGoldValue } from './treasureBuilder';
 import { ABILITY_NAMES } from '../creation/monsterBuilder';
@@ -8,6 +9,10 @@ import type {
   DungeonTreasure,
   PlannedEncounter,
 } from '../../types';
+
+export const encounterSummary = (encounter: PlannedEncounter): string =>
+  encounter.monsters.map(monster => `${monster.count} × ${monster.name}`).join(', ') ||
+  'No creatures';
 
 export function encounterToText(encounter: PlannedEncounter): string {
   const monsters = encounter.monsters
@@ -51,6 +56,15 @@ const contentToText = (content: AreaContent): string[] => [
   content.treasure ? `Treasure: ${treasureToText(content.treasure)}` : '',
 ];
 
+export function exitsToText(dungeon: Dungeon, roomId: string): string {
+  return roomDoors(dungeon, roomId)
+    .map(
+      ({ letter, wall, corridor, other }) =>
+        `- ${letter}${wall ? ` (${wall} wall)` : ''}: ${corridor.door} to room ${other.number}`
+    )
+    .join('\n');
+}
+
 export function dungeonToText(dungeon: Dungeon): string {
   const roomNumber = new Map(dungeon.rooms.map(room => [room.id, room.number]));
   const { overview } = dungeon;
@@ -76,6 +90,7 @@ export function dungeonToText(dungeon: Dungeon): string {
         room.features,
         room.special,
         room.notes && `Notes: ${room.notes}`,
+        exitsToText(dungeon, room.id) && `Exits:\n${exitsToText(dungeon, room.id)}`,
         ...contentToText(room),
       ]
         .filter(Boolean)

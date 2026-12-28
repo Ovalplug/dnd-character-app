@@ -27,6 +27,7 @@ import EncounterSetupView from '../components/encounterSimulator/EncounterSetupV
 import MonsterCreator from '../components/creation/MonsterCreator.vue';
 import NpcGenerator from '../components/creation/NpcGenerator.vue';
 import DungeonCreator from '../components/dungeon/DungeonCreator.vue';
+import DungeonPlay from '../components/dungeon/DungeonPlay.vue';
 import EncounterGenerator from '../components/dungeon/EncounterGenerator.vue';
 import RoomGenerator from '../components/dungeon/RoomGenerator.vue';
 import TrapGenerator from '../components/dungeon/TrapGenerator.vue';
@@ -52,6 +53,7 @@ const routes: Array<RouteRecordRaw> = [
   { path: '/create/monsterCreate/:id?', name: 'monsterCreate', component: MonsterCreator },
   { path: '/create/npc/:id?', name: 'npcCreate', component: NpcGenerator },
   { path: '/create/dungeon/:id?', name: 'dungeonCreate', component: DungeonCreator },
+  { path: '/create/dungeon/:id/play', name: 'dungeonPlay', component: DungeonPlay },
   { path: '/create/encounter-generator', name: 'encounterGenerate', component: EncounterGenerator },
   { path: '/create/room', name: 'roomGenerate', component: RoomGenerator },
   { path: '/create/trap', name: 'trapGenerate', component: TrapGenerator },
