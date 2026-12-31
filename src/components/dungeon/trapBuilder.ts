@@ -203,7 +203,6 @@ export const TRAP_TEMPLATES: Record<TrapKind, TrapTemplate[]> = {
   ].map(trap),
 };
 
-
 // Additional mechanical traps
 TRAP_TEMPLATES.mechanical.push(
   trap(`Pendulum chamber|A creature crosses the central floor tile.|
@@ -386,7 +385,7 @@ const COMPLICATIONS = [
   'A nearby object becomes animated and hostile.',
   'The trap seals one exit but opens another.',
   'The mechanism releases a cloud that makes the area difficult to see.',
-  'The trap resets, but its next activation is significantly faster.'
+  'The trap resets, but its next activation is significantly faster.',
 ];
 
 // Damage dice for setback, dangerous and deadly traps, by level tier.

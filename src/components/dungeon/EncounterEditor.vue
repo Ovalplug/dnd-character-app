@@ -99,7 +99,12 @@
     </PopOut>
 
     <PopOut v-if="viewing" :title="viewing.name" @close="viewing = undefined">
-      <SingleMonster v-if="viewedMonster" :monster="viewedMonster" :spells="dataStore.spells" />
+      <SingleMonster
+        v-if="viewedMonster"
+        :monster="viewedMonster"
+        :fluff="viewedFluff"
+        :spells="dataStore.spells"
+      />
       <p v-else>This monster is no longer in your library.</p>
     </PopOut>
   </div>
@@ -156,6 +161,16 @@
   const search = ref('');
   const viewing = ref<PlannedMonster>();
   const viewedMonster = computed(() => viewing.value && poolStore.find(viewing.value));
+  const viewedFluff = computed(() => {
+    const monster = viewedMonster.value;
+    if (!monster) return undefined;
+    if (monster.lore) {
+      return { name: monster.name, source: monster.source, entries: monster.lore };
+    }
+    return dataStore.monsterFluff.find(
+      fluff => fluff.name === monster.name && fluff.source === monster.source
+    );
+  });
 
   const results = computed(() => {
     const query = search.value.trim().toLowerCase();
