@@ -302,7 +302,10 @@
   }
 
   .resource-profile__radio {
+    width: 1rem;
+    height: 1rem;
     margin-top: 0.2rem;
+    padding: 0;
     accent-color: var(--color-primary);
     flex-shrink: 0;
   }
