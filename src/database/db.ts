@@ -176,16 +176,6 @@ export async function getAllEncounters(): Promise<Encounter[]> {
 
 export async function updateEncounter(encounter: Encounter): Promise<void> {
   encounter.updatedAt = Date.now();
-
-  console.log('Saving encounter:', encounter);
-
-  try {
-    structuredClone(encounter);
-    console.log('Encounter is cloneable');
-  } catch (err) {
-    console.error('Not cloneable:', err);
-  }
-
   await db.encounters.put(encounter);
 }
 

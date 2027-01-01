@@ -433,16 +433,6 @@ export interface MoraleCheck {
   reason: string;
 }
 
-export interface MoraleCheck {
-  combatantName: string;
-  roll: number;
-  modifier: number;
-  total: number;
-  result: MoraleState;
-  fled: boolean;
-  reason: string;
-}
-
 export interface HazardResult {
   name: string;
   damageDealt: number;

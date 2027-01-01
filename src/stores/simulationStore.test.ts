@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   makeGameMap,
   makeMonster,
@@ -11,6 +11,8 @@ import { useSimulationStore } from './simulationStore';
 
 describe('simulation store', () => {
   it('makes spell data available to batch simulations', async () => {
+    // Node's experimental localStorage shadows jsdom's and is unusable without a file.
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
     setActivePinia(createPinia());
     useDataStore().spells = [
       {
