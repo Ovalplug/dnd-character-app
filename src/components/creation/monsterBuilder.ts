@@ -76,6 +76,99 @@ export const DAMAGE_TYPES = [
   'slashing',
   'thunder',
 ];
+export const CONDITIONS = [
+  'blinded',
+  'charmed',
+  'deafened',
+  'exhaustion',
+  'frightened',
+  'grappled',
+  'incapacitated',
+  'invisible',
+  'paralyzed',
+  'petrified',
+  'poisoned',
+  'prone',
+  'restrained',
+  'stunned',
+  'unconscious',
+];
+export const LANGUAGES = [
+  'Common',
+  'Dwarvish',
+  'Elvish',
+  'Giant',
+  'Gnomish',
+  'Goblin',
+  'Halfling',
+  'Orc',
+  'Abyssal',
+  'Celestial',
+  'Deep Speech',
+  'Draconic',
+  'Infernal',
+  'Primordial',
+  'Aquan',
+  'Auran',
+  'Ignan',
+  'Terran',
+  'Sylvan',
+  'Undercommon',
+  'Druidic',
+  "Thieves' Cant",
+  'telepathy 60 ft.',
+  'telepathy 120 ft.',
+];
+export const ALIGNMENTS = [
+  'lawful good',
+  'neutral good',
+  'chaotic good',
+  'lawful neutral',
+  'neutral',
+  'chaotic neutral',
+  'lawful evil',
+  'neutral evil',
+  'chaotic evil',
+  'unaligned',
+];
+export const TYPE_TAGS = [
+  'aarakocra',
+  'demon',
+  'devil',
+  'dwarf',
+  'elf',
+  'gnoll',
+  'gnome',
+  'goblinoid',
+  'human',
+  'kobold',
+  'lizardfolk',
+  'merfolk',
+  'orc',
+  'shapechanger',
+  'titan',
+  'yuan-ti',
+];
+export const ARMOR_SOURCES = [
+  'natural armor',
+  'padded armor',
+  'leather armor',
+  'studded leather',
+  'hide armor',
+  'chain shirt',
+  'scale mail',
+  'breastplate',
+  'half plate',
+  'ring mail',
+  'chain mail',
+  'splint',
+  'plate',
+  'shield',
+  'mage armor',
+];
+export const SENSE_TYPES = ['darkvision', 'blindsight', 'tremorsense', 'truesight'] as const;
+export type SenseType = (typeof SENSE_TYPES)[number];
+export const SENSE_RANGES = [10, 30, 60, 90, 120, 150, 300];
 export const SKILL_CHOICES: SkillChoice[] = [
   'acrobatics',
   'animalHandling',
@@ -208,11 +301,32 @@ const diceAverage = (count: number, size: number): number => Math.floor((count *
 const signedModifier = (value: number): string =>
   value === 0 ? '' : ` ${value > 0 ? '+' : '-'} ${Math.abs(value)}`;
 
-const splitList = (value: string): string[] =>
+export const splitList = (value: string): string[] =>
   value
     .split(',')
     .map(item => item.trim())
     .filter(Boolean);
+
+const isSense = (entry: string, sense: SenseType) => entry.toLowerCase().startsWith(sense);
+
+/** The entry for one sense in a comma-separated senses string, or '' when absent. */
+export const findSense = (senses: string, sense: SenseType): string =>
+  splitList(senses).find(entry => isSense(entry, sense)) ?? '';
+
+/** Replaces one sense's entry, leaving the others alone. An empty value removes it. */
+export const setSense = (senses: string, sense: SenseType, value: string): string =>
+  [...splitList(senses).filter(entry => !isSense(entry, sense)), value].filter(Boolean).join(', ');
+
+export const otherSenses = (senses: string): string =>
+  splitList(senses)
+    .filter(entry => !SENSE_TYPES.some(sense => isSense(entry, sense)))
+    .join(', ');
+
+export const setOtherSenses = (senses: string, others: string): string =>
+  [
+    ...splitList(senses).filter(entry => SENSE_TYPES.some(sense => isSense(entry, sense))),
+    ...splitList(others),
+  ].join(', ');
 
 export function createFeature(overrides: Partial<MonsterFeatureForm> = {}): MonsterFeatureForm {
   return {

@@ -39,14 +39,7 @@
               <option v-for="type in CREATURE_TYPES" :key="type" :value="type">{{ type }}</option>
             </select>
           </label>
-          <label class="field">
-            <span>Type tags (optional)</span>
-            <input
-              v-model.trim="form.typeTags"
-              maxlength="80"
-              placeholder="shapechanger, goblinoid"
-            />
-          </label>
+          <MultiSelectDropdown v-model="form.typeTags" label="Type tags" :options="TYPE_TAGS" />
           <label class="field">
             <span>Size</span>
             <select v-model="form.size">
@@ -55,7 +48,11 @@
           </label>
           <label class="field">
             <span>Alignment</span>
-            <input v-model.trim="form.alignment" maxlength="60" placeholder="unaligned" />
+            <select v-model="form.alignment">
+              <option v-for="alignment in alignmentOptions" :key="alignment" :value="alignment">
+                {{ alignment || 'None' }}
+              </option>
+            </select>
           </label>
         </div>
       </section>
@@ -86,14 +83,11 @@
             <span>Armor class</span>
             <input v-model.number="form.ac" type="number" min="1" max="40" required />
           </label>
-          <label class="field">
-            <span>Armor source (optional)</span>
-            <input
-              v-model.trim="form.acSource"
-              maxlength="80"
-              placeholder="natural armor, shield"
-            />
-          </label>
+          <MultiSelectDropdown
+            v-model="form.acSource"
+            label="Armor source"
+            :options="ARMOR_SOURCES"
+          />
         </div>
       </section>
 
@@ -132,14 +126,23 @@
             <input v-model="form.hover" type="checkbox" />
             <span>Hovers</span>
           </label>
-          <label class="field">
-            <span>Senses</span>
-            <input v-model.trim="form.senses" maxlength="120" placeholder="darkvision 60 ft." />
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h2>Senses &amp; languages</h2>
+        <div class="field-grid">
+          <label v-for="sense in SENSE_TYPES" :key="sense" class="field">
+            <span class="sense-label">{{ sense }}</span>
+            <select :value="findSense(form.senses, sense)" @change="changeSense(sense, $event)">
+              <option value="">None</option>
+              <option v-for="option in senseOptions(sense)" :key="option" :value="option">
+                {{ option.slice(sense.length).trim() || option }}
+              </option>
+            </select>
           </label>
-          <label class="field">
-            <span>Languages</span>
-            <input v-model.trim="form.languages" maxlength="120" placeholder="Common, Goblin" />
-          </label>
+          <MultiSelectDropdown v-model="extraSenses" label="Other senses" :options="[]" />
+          <MultiSelectDropdown v-model="form.languages" label="Languages" :options="LANGUAGES" />
         </div>
       </section>
 
@@ -175,32 +178,27 @@
 
       <section class="form-section">
         <h2>Damage &amp; condition</h2>
-        <p class="hint">Comma-separated. Damage types: {{ DAMAGE_TYPES.join(', ') }}.</p>
         <div class="field-grid">
-          <label class="field">
-            <span>Resistances</span>
-            <input
-              v-model.trim="form.resistances"
-              maxlength="160"
-              placeholder="bludgeoning, piercing"
-            />
-          </label>
-          <label class="field">
-            <span>Damage immunities</span>
-            <input v-model.trim="form.immunities" maxlength="160" placeholder="poison" />
-          </label>
-          <label class="field">
-            <span>Vulnerabilities</span>
-            <input v-model.trim="form.vulnerabilities" maxlength="160" placeholder="fire" />
-          </label>
-          <label class="field">
-            <span>Condition immunities</span>
-            <input
-              v-model.trim="form.conditionImmunities"
-              maxlength="160"
-              placeholder="charmed, frightened"
-            />
-          </label>
+          <MultiSelectDropdown
+            v-model="form.resistances"
+            label="Resistances"
+            :options="DAMAGE_TYPES"
+          />
+          <MultiSelectDropdown
+            v-model="form.immunities"
+            label="Damage immunities"
+            :options="DAMAGE_TYPES"
+          />
+          <MultiSelectDropdown
+            v-model="form.vulnerabilities"
+            label="Vulnerabilities"
+            :options="DAMAGE_TYPES"
+          />
+          <MultiSelectDropdown
+            v-model="form.conditionImmunities"
+            label="Condition immunities"
+            :options="CONDITIONS"
+          />
         </div>
       </section>
 
@@ -517,32 +515,50 @@
   import { v4 as uuidv4 } from 'uuid';
   import SingleMonster from '../resources/SingleMonster.vue';
   import PopOut from '../PopOut.vue';
+  import MultiSelectDropdown from './MultiSelectDropdown.vue';
   import { useCreatedContentStore } from '../../stores/createdContentStore';
   import { useDataStore } from '../../stores/dataStore';
   import { CR_TO_XP, SKILL_PRETTY } from '../../constants';
   import type { SavedMonster, SkillChoice, Spell } from '../../types';
-  import type { AbilityKey, FeatureSection, MonsterForm, SpeedKey } from './monsterBuilder';
+  import type {
+    AbilityKey,
+    FeatureSection,
+    MonsterForm,
+    SenseType,
+    SpeedKey,
+  } from './monsterBuilder';
   import {
     ABILITY_KEYS,
     ABILITY_LABELS,
     ABILITY_NAMES,
+    ALIGNMENTS,
+    ARMOR_SOURCES,
     CHALLENGE_RATINGS,
+    CONDITIONS,
     CREATURE_TYPES,
     DAMAGE_TYPES,
     FEATURE_SECTIONS,
     HIT_DIE_SIZES,
+    LANGUAGES,
+    SENSE_RANGES,
+    SENSE_TYPES,
     SIZES,
     SKILL_CHOICES,
     SPEED_KEYS,
     SPELLCASTING_ABILITIES,
+    TYPE_TAGS,
     abilityModifier,
     buildHitPoints,
     buildMonster,
     createDefaultMonsterForm,
     createFeature,
+    findSense,
     formatSigned,
     monsterToForm,
+    otherSenses,
     proficiencyBonus,
+    setOtherSenses,
+    setSense,
     validateMonsterForm,
   } from './monsterBuilder';
   import { generateMonsterForm } from './monsterGenerator';
@@ -580,6 +596,27 @@
       .filter(feature => feature.isAttack && feature.name.trim())
       .map(feature => feature.name.trim())
   );
+
+  // Saved monsters may hold values outside the presets, so keep the current one selectable.
+  const withCurrent = (options: string[], current: string) =>
+    options.includes(current) ? options : [...options, current];
+
+  const alignmentOptions = computed(() => withCurrent(ALIGNMENTS, form.alignment));
+
+  const senseOptions = (sense: SenseType) => {
+    const presets = SENSE_RANGES.map(range => `${sense} ${range} ft.`);
+    const current = findSense(form.senses, sense);
+    return current ? withCurrent(presets, current) : presets;
+  };
+
+  function changeSense(sense: SenseType, event: Event) {
+    form.senses = setSense(form.senses, sense, (event.target as HTMLSelectElement).value);
+  }
+
+  const extraSenses = computed({
+    get: () => otherSenses(form.senses),
+    set: value => (form.senses = setOtherSenses(form.senses, value)),
+  });
 
   const modifierLabel = (key: AbilityKey) => formatSigned(abilityModifier(form.scores[key]));
   const skillLabel = (skill: SkillChoice) =>
@@ -788,6 +825,8 @@
 
   .creator__form {
     display: grid;
+    /* minmax(0, …) stops the stat block preview's min width from stretching every section. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
 
@@ -921,6 +960,10 @@
 
   .speed-grid {
     margin-top: 1rem;
+  }
+
+  .sense-label {
+    text-transform: capitalize;
   }
 
   .add-row {

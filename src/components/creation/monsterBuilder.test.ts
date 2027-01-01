@@ -7,6 +7,8 @@ import {
   createFeature,
   monsterToForm,
   proficiencyBonus,
+  setOtherSenses,
+  setSense,
   validateMonsterForm,
 } from './monsterBuilder';
 
@@ -76,6 +78,16 @@ describe('monsterBuilder', () => {
 
     expect(built.lore).toEqual(['First paragraph.', 'Second paragraph.']);
     expect(monsterToForm(built).lore).toBe('First paragraph.\n\nSecond paragraph.');
+  });
+
+  it('changes one sense without disturbing the others', () => {
+    const senses = 'darkvision 60 ft., keen smell';
+
+    expect(setSense(senses, 'darkvision', 'darkvision 120 ft.')).toBe(
+      'keen smell, darkvision 120 ft.'
+    );
+    expect(setSense(senses, 'darkvision', '')).toBe('keen smell');
+    expect(setOtherSenses(senses, '')).toBe('darkvision 60 ft.');
   });
 
   it('rejects a multiattack row that points at a missing attack', () => {

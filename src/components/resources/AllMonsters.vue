@@ -214,7 +214,7 @@
     </div>
 
     <p class="result-count">
-      {{ sortedMonsters.length }} monsters{{ sortedMonsters.length !== 1 ? 's' : '' }}
+      {{ sortedMonsters.length }} monster{{ sortedMonsters.length !== 1 ? 's' : '' }}
     </p>
 
     <!-- The monster list -->

@@ -60,7 +60,11 @@
               @click.prevent="navigateTo(option.path)"
             >
               <span class="icon">
-                <img :src="option.icon" alt="" aria-hidden="true" />
+                <span
+                  class="glyph"
+                  aria-hidden="true"
+                  :style="{ '--glyph': `url(&quot;${option.icon}&quot;)` }"
+                />
               </span>
               <span class="label" v-if="expanded">{{ option.label }}</span>
             </a>
@@ -196,12 +200,16 @@
     z-index: 50;
   }
   .sidebar {
+    --nav-border: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    --nav-hover: color-mix(in srgb, var(--color-primary) 14%, transparent);
     position: fixed;
     left: 0;
     top: 0;
     height: 100vh;
-    background: #fff;
-    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.08);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--color-card-shadow);
+    border-right: 1px solid var(--nav-border);
     z-index: 70;
     display: flex;
     flex-direction: column;
@@ -220,7 +228,7 @@
     display: flex;
     align-items: center;
     padding: 6px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--nav-border);
   }
   .brand-wrap {
     display: flex;
@@ -240,11 +248,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #111;
+    color: var(--color-text);
   }
   .expand-btn:hover,
   .expand-btn:focus {
-    background: #f6f6f6;
+    background: var(--nav-hover);
   }
   .expand-btn .icon {
     display: inline-flex;
@@ -272,7 +280,7 @@
     gap: 12px;
     padding: 8px;
     border-radius: 8px;
-    color: #111;
+    color: var(--color-text);
     text-decoration: none;
   }
   .nav-item .icon {
@@ -285,18 +293,21 @@
   .nav-item .label {
     white-space: nowrap;
   }
-  .nav-item .icon img {
+  .nav-item .glyph {
     width: 20px;
     height: 20px;
     display: block;
+    background-color: currentColor;
+    -webkit-mask: var(--glyph) center / contain no-repeat;
+    mask: var(--glyph) center / contain no-repeat;
   }
   .nav-item:hover,
   .nav-item:focus {
-    background: #f6f6f6;
+    background: var(--nav-hover);
   }
   .sidebar-footer {
     padding: 12px 8px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--nav-border);
   }
 
   .debug-toggle {
@@ -312,7 +323,7 @@
   }
   .debug-state {
     font-size: 0.85rem;
-    color: #666;
+    color: var(--color-muted);
   }
 
   /* Debug background when debug mode is enabled */

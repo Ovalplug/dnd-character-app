@@ -1,5 +1,6 @@
 import {
   ABILITY_KEYS,
+  ALIGNMENTS,
   CHALLENGE_RATINGS,
   CREATURE_TYPES,
   SIZES,
@@ -32,18 +33,6 @@ export type GeneratorOptions = {
 type AttackProfile = { name: string; attackType: 'melee' | 'ranged'; damageType: string };
 type PooledFeature = { name: string; description: string };
 
-const ALIGNMENTS = [
-  'lawful good',
-  'neutral good',
-  'chaotic good',
-  'lawful neutral',
-  'neutral',
-  'chaotic neutral',
-  'lawful evil',
-  'neutral evil',
-  'chaotic evil',
-  'unaligned',
-];
 const NAME_START = [
   'Ash',
   'Grave',
@@ -107,7 +96,14 @@ const LANGUAGE_OPTIONS = [
   'Common, Elvish',
   'Common, Orc',
 ];
-const CONDITIONS = ['charmed', 'frightened', 'poisoned', 'exhaustion', 'paralyzed', 'prone'];
+const RANDOM_CONDITION_IMMUNITIES = [
+  'charmed',
+  'frightened',
+  'poisoned',
+  'exhaustion',
+  'paralyzed',
+  'prone',
+];
 
 const MELEE_ATTACKS: AttackProfile[] = [
   { name: 'Claw', attackType: 'melee', damageType: 'slashing' },
@@ -482,7 +478,7 @@ export function generateMonsterForm(
     resistances: rng() < 0.3 ? 'bludgeoning, piercing, slashing' : '',
     immunities: rng() < 0.15 ? 'poison' : '',
     vulnerabilities: rng() < 0.1 ? 'fire' : '',
-    conditionImmunities: rng() < 0.2 ? pick(CONDITIONS, rng) : '',
+    conditionImmunities: rng() < 0.2 ? pick(RANDOM_CONDITION_IMMUNITIES, rng) : '',
     features,
     multiattack,
     spellcasting: { enabled: usesSpells, ability: spellAbility, levels },

@@ -53,18 +53,11 @@
       </table>
     </div>
 
-    <div v-if="monster.save" class="saves-section">
-      <p>
-        <strong>Saves:</strong>
-        {{
-          Object.entries(monster.save)
-            .map(([ability, value]) => `${capitalizeFirstLetter(ability)} ${value}`)
-            .join(', ')
-        }}
-      </p>
+    <div v-if="prettySaves" class="saves-section">
+      <p><strong>Saves:</strong> {{ prettySaves }}</p>
     </div>
 
-    <div v-if="monster.skill" class="skills-section">
+    <div v-if="prettySkills" class="skills-section">
       <p><strong>Skills:</strong> {{ prettySkills }}</p>
     </div>
 
@@ -72,7 +65,7 @@
       <p><strong>Senses:</strong> {{ prettySenses }}</p>
     </div>
 
-    <div v-if="props.monster.languages" class="stat-row">
+    <div v-if="props.monster.languages?.length" class="stat-row">
       <p><strong>Languages:</strong> {{ props.monster.languages.join(', ') }}</p>
     </div>
 
@@ -177,7 +170,7 @@
     capitalizeFirstLetter,
     getPrettyMonsterType,
   } from '../../helperFunctions.ts';
-  import { CR_TO_XP } from '../../constants.ts';
+  import { CR_TO_XP, SKILL_PRETTY } from '../../constants.ts';
   const props = defineProps<{
     monster: Monster;
     spells: Spells;
@@ -318,12 +311,24 @@
     };
   });
 
-  const prettySkills = computed(() => {
-    if (!props.monster.skill) return 'N/A';
-    return Object.entries(props.monster.skill)
-      .map(([skill, value]) => `${capitalizeFirstLetter(skill)} ${value}`)
-      .join(', ');
-  });
+  // Custom monsters store every save and skill key, with '' for the ones they lack.
+  const prettySaves = computed(() =>
+    Object.entries(props.monster.save ?? {})
+      .filter(([, value]) => value)
+      .map(([ability, value]) => `${capitalizeFirstLetter(ability)} ${value}`)
+      .join(', ')
+  );
+
+  const prettySkills = computed(() =>
+    Object.entries(props.monster.skill ?? {})
+      .filter(([, value]) => value)
+      .map(([skill, value]) => {
+        const name =
+          SKILL_PRETTY[skill as keyof typeof SKILL_PRETTY] ?? capitalizeFirstLetter(skill);
+        return `${name} ${value}`;
+      })
+      .join(', ')
+  );
 
   const formatDamageVulnerabilities = (vulnerabilities: any[] | undefined): string => {
     if (!vulnerabilities) return 'N/A';
@@ -355,6 +360,16 @@
 
 <style lang="css" scoped>
   /* Mobile-first layout */
+  /* Panel colors are mixed from theme tokens so they follow light and dark mode. */
+  .tab-row,
+  .stats-container,
+  .fluff-content {
+    --panel-bg: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+    --panel-tint: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface));
+    --panel-border: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    --panel-heading: color-mix(in srgb, var(--color-primary) 60%, var(--color-text));
+  }
+
   .stats-container {
     display: flex;
     flex-direction: column;
@@ -367,8 +382,8 @@
     gap: 0.25rem;
     padding: 0.75rem;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(107, 46, 46, 0.1);
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
   }
 
   .stat-row p {
@@ -378,24 +393,28 @@
   }
 
   .stat-row--header {
-    background: rgba(107, 46, 46, 0.05);
-    border-color: rgba(107, 46, 46, 0.15);
+    background: var(--panel-tint);
     font-weight: 600;
-    color: var(--color-primary);
+    color: var(--panel-heading);
   }
 
   .ability-scores-table {
     width: 100%;
     border-collapse: collapse;
     border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid rgba(107, 46, 46, 0.12);
-    background: rgba(255, 255, 255, 0.72);
+    overflow-x: auto;
+    border: 1px solid var(--panel-border);
+    background: var(--panel-bg);
     margin: 0.5rem 0;
   }
 
+  .ability-scores-table table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
   .ability-scores-table thead {
-    background: linear-gradient(135deg, rgba(107, 46, 46, 0.08), rgba(107, 46, 46, 0.05));
+    background: var(--panel-tint);
   }
 
   .ability-scores-table th {
@@ -405,8 +424,8 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-primary);
-    border-right: 1px solid rgba(107, 46, 46, 0.08);
+    color: var(--panel-heading);
+    border-right: 1px solid var(--panel-border);
   }
 
   .ability-scores-table th:last-child {
@@ -417,7 +436,7 @@
     padding: 0.7rem 0.5rem;
     text-align: center;
     font-weight: 600;
-    border-right: 1px solid rgba(107, 46, 46, 0.08);
+    border-right: 1px solid var(--panel-border);
     font-size: 0.9rem;
   }
 
@@ -425,13 +444,21 @@
     border-right: none;
   }
 
+  @media (max-width: 480px) {
+    .ability-scores-table th,
+    .ability-scores-table td {
+      padding-inline: 0.1rem;
+      letter-spacing: 0;
+    }
+  }
+
   .saves-section,
   .skills-section,
   .senses-section {
     padding: 0.75rem;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(107, 46, 46, 0.1);
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
   }
 
   .saves-section p,
@@ -452,8 +479,8 @@
   .resistance-item {
     padding: 0.65rem 0.75rem;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(107, 46, 46, 0.1);
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
     font-size: 0.9rem;
   }
 
@@ -461,18 +488,22 @@
     margin: 1.25rem 0 0.75rem 0;
     font-size: 1.1rem;
     font-weight: 700;
-    color: var(--color-primary);
+    color: var(--panel-heading);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    border-bottom: 2px solid rgba(107, 46, 46, 0.15);
+    border-bottom: 2px solid var(--panel-border);
     padding-bottom: 0.5rem;
   }
 
   .section-content {
     padding: 0.75rem;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(107, 46, 46, 0.1);
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+  }
+
+  .section-content :deep(a) {
+    color: var(--panel-heading);
   }
 
   .fluff-content {
@@ -485,7 +516,7 @@
     margin: 0 0 0.5rem 0;
     font-size: 1.3rem;
     font-weight: 700;
-    color: var(--color-primary);
+    color: var(--panel-heading);
   }
 
   .monsterImg {
@@ -493,8 +524,8 @@
     height: auto;
     margin: 0.5rem 0;
     border-radius: 10px;
-    border: 1px solid rgba(107, 46, 46, 0.1);
-    box-shadow: 0 4px 12px rgba(31, 27, 22, 0.08);
+    border: 1px solid var(--panel-border);
+    box-shadow: var(--color-card-shadow);
   }
 
   .tab-row {
@@ -507,10 +538,10 @@
     flex: 1;
     padding: 0.6rem 0.75rem;
     min-height: 44px;
-    border: 1px solid rgba(107, 46, 46, 0.25);
+    border: 1px solid var(--panel-border);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.55);
-    color: var(--color-primary);
+    background: var(--panel-bg);
+    color: var(--panel-heading);
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
@@ -525,7 +556,7 @@
     background: linear-gradient(90deg, var(--color-primary), var(--color-primary-600));
     color: white;
     border-color: var(--color-primary);
-    box-shadow: 0 4px 12px rgba(107, 46, 46, 0.15);
+    box-shadow: var(--color-card-shadow);
   }
 
   /* Tablet breakpoint */
