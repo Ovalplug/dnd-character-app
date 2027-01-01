@@ -1129,13 +1129,7 @@ export class SimulationEngine {
             const spellsAtLevel = spellcasting.spells[key]?.spells;
 
             if (Array.isArray(spellsAtLevel) && spellsAtLevel.length > 0) {
-              const availableSlots =
-                level === 0
-                  ? 1
-                  : (combatant.spellSlots[level]?.max ?? 0) -
-                    (combatant.spellSlots[level]?.used ?? 0);
-
-              if (availableSlots > 0) {
+              if (level === 0 || combatant.hasSpellSlot(level)) {
                 for (const spell of spellsAtLevel) {
                   this.addSpellCandidates(
                     candidates,
@@ -1744,15 +1738,13 @@ export class SimulationEngine {
           };
         }
       } else if (spellLevel > 0) {
-        const slots = combatant.spellSlots[spellLevel];
-        if (!slots || slots.used >= slots.max) {
+        if (!combatant.consumeSpellSlot(spellLevel)) {
           return {
             events: [`${combatant.getName()} has no spell slots of level ${spellLevel}`],
             combatantUpdates: [],
             actionExecuted: false,
           };
         }
-        slots.used++;
       }
     }
 

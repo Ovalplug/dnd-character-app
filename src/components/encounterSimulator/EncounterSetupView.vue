@@ -74,6 +74,26 @@
             </p>
           </div>
 
+          <div class="encounter-setup__setting-group">
+            <label class="encounter-setup__label" for="preferred-resource-mode">
+              Results Shown First
+            </label>
+            <select
+              id="preferred-resource-mode"
+              class="encounter-setup__select"
+              :value="simulationStore.preferredResourceMode"
+              @change="onPreferredModeChange"
+            >
+              <option value="low">Low</option>
+              <option value="balanced">Balanced</option>
+              <option value="max">Max</option>
+            </select>
+            <p class="encounter-setup__help-text">
+              Only picks which resource mode's details open first. It does not change the
+              simulation.
+            </p>
+          </div>
+
           <div class="encounter-setup__setting-info">
             <p>
               <strong>Note:</strong> Each run executes in all 3 resource modes (Low, Balanced, Max)
@@ -174,6 +194,7 @@
     Monster,
     CompositeRole,
     playerCharacter,
+    ResourceMode,
   } from '../../types';
   import { Position } from '../../types';
 
@@ -327,6 +348,11 @@
   function onTeamsSelected(allies: CombatantConfig[], enemies: CombatantConfig[]): void {
     alliesConfig.value = allies;
     enemiesConfig.value = enemies;
+  }
+
+  function onPreferredModeChange(event: Event): void {
+    const mode = (event.target as HTMLSelectElement).value as ResourceMode;
+    simulationStore.setPreferredResourceMode(mode);
   }
 
   function previousTab(): void {

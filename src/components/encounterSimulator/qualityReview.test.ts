@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { CombatResolver } from './combatRules';
 import { SimulationEngine } from './simulationEngine';
 import { MonsterParser } from './monsterParser';
-import { Position } from './emulatorTyping';
+import { Position, SimulatorCombatant } from './emulatorTyping';
 import { makeGameMap, makeMonster, makePosition } from './__tests__/fixtures';
 
 describe('simulator quality review', () => {
@@ -1062,5 +1062,28 @@ describe('simulator quality review', () => {
       'Spear',
       'Quick Jab',
     ]);
+  });
+
+  it('caps balanced spending at 75% of spell slots and daily uses combined', () => {
+    const monster = makeMonster('Caster', {
+      spellcasting: [
+        {
+          spells: { 1: { slots: 4, spells: [] }, 5: { slots: 1, spells: [] } },
+          daily: { '3': ['fireball'] },
+        } as any,
+      ],
+    });
+    const spendAll = (mode: 'balanced' | 'max') => {
+      const caster = new SimulatorCombatant(monster, makePosition(0, 0), 'allies', 'Controller');
+      caster.initializeResources(mode);
+      let spent = 0;
+      while (caster.consumeSpellSlot(5)) spent++;
+      while (caster.consumeDailyUse('fireball')) spent++;
+      while (caster.consumeSpellSlot(1)) spent++;
+      return spent;
+    };
+
+    expect(spendAll('balanced')).toBe(6); // of 8
+    expect(spendAll('max')).toBe(8);
   });
 });

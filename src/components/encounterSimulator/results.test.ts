@@ -186,6 +186,21 @@ describe('encounter results', () => {
     expect(data.results.max.seed).toBe('seed-max');
   });
 
+  it('switches existing split results when the preferred mode changes', async () => {
+    const wrapper = mount(EncounterResults, {
+      props: {
+        splitResults: makeSplitResults(),
+        batchRuns: [],
+        batchStatistics: null,
+        preferredMode: 'balanced',
+      },
+    });
+
+    await wrapper.setProps({ preferredMode: 'low' });
+
+    expect(wrapper.getComponent(SimulationResultDetails).props('result').resourceMode).toBe('low');
+  });
+
   it('exports the selected run with every resource mode', async () => {
     const wrapper = mount(EncounterResults, {
       props: {

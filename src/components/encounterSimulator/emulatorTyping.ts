@@ -701,6 +701,8 @@ export class SimulatorCombatant {
   public abilityRecharges: Record<string, number> = {};
   public abilityUses: Record<string, number> = {};
   public weaponCharges: Record<string, number> = {};
+  /** Most spell slots plus daily uses this combatant may spend in one encounter. */
+  public resourceBudget: number = Infinity;
 
   public totalDamageDealt: number = 0;
   public totalDamageTaken: number = 0;
@@ -801,10 +803,25 @@ export class SimulatorCombatant {
         }
       }
     }
+
+    this.resourceBudget = Infinity;
+    if (resourceMode === 'balanced') {
+      const total = this.limitedResources().reduce((sum, r) => sum + r.max, 0);
+      // Rounds down to stay within 75%, but a lone use stays usable
+      this.resourceBudget = Math.max(1, Math.floor(total * 0.75));
+    }
+  }
+
+  private limitedResources(): Array<{ max: number; used: number }> {
+    return [...Object.values(this.spellSlots), ...Object.values(this.dailySpellUses)];
+  }
+
+  private hasResourceBudget(): boolean {
+    return this.limitedResources().reduce((sum, r) => sum + r.used, 0) < this.resourceBudget;
   }
 
   consumeSpellSlot(level: number): boolean {
-    if (!this.spellSlots[level]) return false;
+    if (!this.spellSlots[level] || !this.hasResourceBudget()) return false;
     if (this.spellSlots[level].used < this.spellSlots[level].max) {
       this.spellSlots[level].used++;
       return true;
@@ -814,17 +831,17 @@ export class SimulatorCombatant {
 
   hasSpellSlot(level: number): boolean {
     const slots = this.spellSlots[level];
-    return slots ? slots.used < slots.max : false;
+    return slots ? slots.used < slots.max && this.hasResourceBudget() : false;
   }
 
   hasDailyUse(spellName: string): boolean {
     const uses = this.dailySpellUses[spellName];
-    return uses ? uses.used < uses.max : false;
+    return uses ? uses.used < uses.max && this.hasResourceBudget() : false;
   }
 
   consumeDailyUse(spellName: string): boolean {
     const uses = this.dailySpellUses[spellName];
-    if (!uses || uses.used >= uses.max) return false;
+    if (!uses || !this.hasDailyUse(spellName)) return false;
     uses.used++;
     return true;
   }
@@ -901,6 +918,7 @@ export class SimulatorCombatant {
     clone.abilityRecharges = { ...this.abilityRecharges };
     clone.abilityUses = { ...this.abilityUses };
     clone.weaponCharges = { ...this.weaponCharges };
+    clone.resourceBudget = this.resourceBudget;
     clone.conditions = this.conditions.map(c => c.clone());
     if (this.concentratingOn) {
       clone.concentratingOn = { ...this.concentratingOn };

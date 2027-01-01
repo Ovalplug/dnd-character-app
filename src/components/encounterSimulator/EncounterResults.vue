@@ -279,7 +279,7 @@
   watch(
     () => props.preferredMode,
     mode => {
-      if (!props.splitResults) selectedSingleMode.value = mode;
+      selectedSingleMode.value = mode;
     }
   );
   watch(
