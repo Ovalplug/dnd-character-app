@@ -8,25 +8,41 @@
 
     <div class="home-grid">
       <button class="home-card" @click="router.push('/encounters')">
-        <img :src="swordIcon" class="home-card-icon" alt="" />
+        <span
+          class="home-card-icon"
+          aria-hidden="true"
+          :style="{ '--glyph': `url(&quot;${swordIcon}&quot;)` }"
+        />
         <span class="home-card-label">Encounters</span>
         <span class="home-card-sub">Run or manage combat</span>
       </button>
 
       <button class="home-card" @click="router.push('/resources')">
-        <img :src="bookIcon" class="home-card-icon" alt="" />
+        <span
+          class="home-card-icon"
+          aria-hidden="true"
+          :style="{ '--glyph': `url(&quot;${bookIcon}&quot;)` }"
+        />
         <span class="home-card-label">Resources</span>
         <span class="home-card-sub">Spells, monsters, items &amp; more</span>
       </button>
 
       <button class="home-card" @click="router.push('/characters')">
-        <img :src="usersIcon" class="home-card-icon" alt="" />
+        <span
+          class="home-card-icon"
+          aria-hidden="true"
+          :style="{ '--glyph': `url(&quot;${usersIcon}&quot;)` }"
+        />
         <span class="home-card-label">Characters</span>
         <span class="home-card-sub">View your characters</span>
       </button>
 
       <button class="home-card" @click="router.push('/create')">
-        <img :src="plusIcon" class="home-card-icon" alt="" />
+        <span
+          class="home-card-icon"
+          aria-hidden="true"
+          :style="{ '--glyph': `url(&quot;${plusIcon}&quot;)` }"
+        />
         <span class="home-card-label">Create</span>
         <span class="home-card-sub">Characters, NPCs, monsters &amp; more</span>
       </button>
@@ -118,6 +134,9 @@
     width: 40px;
     height: 40px;
     opacity: 0.75;
+    background-color: currentColor;
+    -webkit-mask: var(--glyph) center / contain no-repeat;
+    mask: var(--glyph) center / contain no-repeat;
   }
 
   .home-card-label {
