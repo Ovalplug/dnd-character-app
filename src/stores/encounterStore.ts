@@ -6,6 +6,7 @@ import {
   getAllEncounters,
   getEncounter,
   updateEncounter,
+  type Encounter,
 } from '../database/db';
 import type { EncounterCreature, Monster } from '../types';
 
@@ -33,7 +34,7 @@ export function toEncounterCreatures(monster: Monster, howMany: number): Encount
 export const useEncounterStore = defineStore('encounter', {
   state: () => ({
     loaded: false,
-    encounters: [] as any[],
+    encounters: [] as Encounter[],
   }),
   actions: {
     async loadEncounters() {
@@ -42,10 +43,10 @@ export const useEncounterStore = defineStore('encounter', {
       this.encounters = encounters;
       this.loaded = true;
     },
-    async updateThisEncounter(encounter: any) {
+    async updateThisEncounter(encounter: Encounter) {
       await updateEncounter(encounter);
     },
-    async addEncounter(encounter: any) {
+    async addEncounter(encounter: Encounter) {
       await addEncounter(encounter);
       await this.loadEncounters(); // Refresh the list after adding
     },

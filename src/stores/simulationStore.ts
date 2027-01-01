@@ -74,7 +74,7 @@ export const useSimulationStore = defineStore('simulation', () => {
             const result = engine.executeSimulation();
 
             // Set the seed in the result
-            (result as any).seed = baseSeed;
+            result.seed = baseSeed;
             results[mode] = result;
 
             // Update progress
@@ -140,7 +140,7 @@ export const useSimulationStore = defineStore('simulation', () => {
               const result = engine.executeSimulation();
 
               // Set the seed in the result
-              (result as any).seed = runSeed;
+              result.seed = runSeed;
               results[mode] = result;
             }
 

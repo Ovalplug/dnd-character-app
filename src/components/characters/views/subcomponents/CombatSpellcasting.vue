@@ -95,6 +95,7 @@
   import {
     computeCharSpellcasting,
     abilityMod,
+    calculateDc,
     getPrettySpellLevel,
     getPrettySpellSchool,
     getPrettyAbilityName,
@@ -139,7 +140,7 @@
     if (!ability) return 0;
     const score =
       props.character.abilityScores[ability as keyof typeof props.character.abilityScores] ?? 10;
-    return 8 + props.character.proficiencyModifier + abilityMod(score);
+    return calculateDc(props.character.proficiencyModifier, abilityMod(score));
   });
 
   const spellAttackBonus = computed(() => {

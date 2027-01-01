@@ -20,6 +20,7 @@ import { CombatResolver } from './combatRules';
 import { DiceRoller } from './diceRollFunctions';
 import { MonsterParser } from './monsterParser';
 import { MovementResolver } from './movement';
+import { calculateDc } from '../../helperFunctions';
 
 export interface RoundLog {
   round: number;
@@ -1368,9 +1369,13 @@ export class SimulationEngine {
       .map(entry => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
       .join(' ');
     const match = header.match(/(?:spell save )?DC\s+(\d+)/i);
-    return Number(
-      match?.[1] ??
-        8 + (combatant.profile?.proficiencyBonus ?? 2) + this.getSpellcastingModifier(combatant)
+    if (match?.[1]) {
+      return Number(match[1]);
+    }
+    // Fall back to computed DC using calculateDc
+    return calculateDc(
+      combatant.profile?.proficiencyBonus ?? 2,
+      this.getSpellcastingModifier(combatant)
     );
   }
 

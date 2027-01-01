@@ -4,7 +4,8 @@
  */
 
 import type { PRNG } from './diceRollFunctions';
-import type { Position, GameMap, SimulatorCombatant } from './emulatorTyping';
+import type { GameMap, SimulatorCombatant } from './emulatorTyping';
+import { Position } from './emulatorTyping';
 
 /**
  * Represents cover against an attack.
@@ -347,7 +348,7 @@ export class MovementResolver {
         // Skip diagonals if not enabled
         if (!this.diagonalMovement && Math.abs(dx) === 1 && Math.abs(dy) === 1) continue;
 
-        neighbors.push(new (pos.constructor as any)(pos.x + dx, pos.y + dy));
+        neighbors.push(new Position(pos.x + dx, pos.y + dy));
       }
     }
 
@@ -376,7 +377,7 @@ export class MovementResolver {
     let err = (dx > dy ? dx : -dy) / 2;
 
     while (true) {
-      points.push(new (from.constructor as any)(x, y));
+      points.push(new Position(x, y));
 
       if (x === to.x && y === to.y) break;
 

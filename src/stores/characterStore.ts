@@ -863,8 +863,6 @@ export const useCharacterStore = defineStore('characters', {
       const character = await db.characters.get(id);
       if (!character) return;
 
-      const hpDeficit = Math.max(0, character.maxHp - character.currHp);
-
       // ── Class level ───────────────────────────────────────────────────────────
       const classKey = classData.name.toLowerCase() as keyof ClassLevels;
       character.classLevels[classKey] = (character.classLevels[classKey] ?? 0) + 1;
@@ -919,17 +917,6 @@ export const useCharacterStore = defineStore('characters', {
 
       await this.updateCharacter(character);
       await this.touchUpCharacter(id);
-
-      // After touchUpCharacter (which resets currHp to maxHp), restore deficit
-      if (hpDeficit > 0) {
-        const updated = await db.characters.get(id);
-        if (updated) {
-          updated.currHp = Math.max(0, updated.maxHp - hpDeficit);
-          await this.updateCharacter(updated);
-          const idx = this.characters.findIndex(c => c.id === id);
-          if (idx !== -1) this.characters[idx] = updated;
-        }
-      }
 
       // ── Recompute spell slots to reflect new level ────────────────────────────
       const finalChar = await db.characters.get(id);
@@ -1106,13 +1093,19 @@ export const useCharacterStore = defineStore('characters', {
       const calculatedAc = computeArmorClass(character);
       const ac = character.acOverride ?? calculatedAc;
       const tempHp = character.tempHp || 0;
+
+      // Preserve existing currHp, clamped to maxHp (handle out-of-bounds cases)
+      const currHp = Math.max(0, Math.min(character.currHp, maxHp));
+
       const hitDice: HitDice[] = [];
       character.classes.forEach(charClass => {
         if (charClass.hd) {
           const dieType = charClass.hd.substring(1) as keyof DiceTypes;
           const classLevel =
             character.classLevels[charClass.name.toLowerCase() as keyof ClassLevels];
-          const current = classLevel; // Assuming all hit dice are available at the start of the day
+          // Preserve existing hit dice spent state, clamped to total
+          const existingDice = character.hitDice.find(hd => hd.dieType === dieType);
+          const current = Math.max(0, Math.min(existingDice?.current ?? classLevel, classLevel));
           hitDice.push({ total: classLevel, current: current, dieType: dieType });
         }
       });
@@ -1137,14 +1130,14 @@ export const useCharacterStore = defineStore('characters', {
         speed = { ...speed, ...resolveSpeed(character.subrace.speed) };
       }
       const initiativeBonus =
-        character.initiativeBonus > 0
+        character.initiativeBonus !== 0
           ? character.initiativeBonus
           : calculateAbilityScoreModifier(character.abilityScores.dex, 0, false, false);
       character.level = level;
       character.proficiencyModifier = proficiencyModifier;
       character.passivePerception = passivePerception;
       character.maxHp = maxHp;
-      character.currHp = maxHp;
+      character.currHp = currHp;
       character.ac = ac;
       character.tempHp = tempHp;
       character.hitDice = hitDice;

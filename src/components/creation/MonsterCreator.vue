@@ -520,6 +520,7 @@
   import { useDataStore } from '../../stores/dataStore';
   import { CR_TO_XP, SKILL_PRETTY } from '../../constants';
   import type { SavedMonster, SkillChoice, Spell } from '../../types';
+  import { calculateDc } from '../../helperFunctions';
   import type {
     AbilityKey,
     FeatureSection,
@@ -622,8 +623,8 @@
   const skillLabel = (skill: SkillChoice) =>
     SKILL_PRETTY[skill as keyof typeof SKILL_PRETTY] ?? skill;
 
-  const spellSaveDc = computed(
-    () => 8 + proficiencyBonus(form.cr) + abilityModifier(form.scores[form.spellcasting.ability])
+  const spellSaveDc = computed(() =>
+    calculateDc(proficiencyBonus(form.cr), abilityModifier(form.scores[form.spellcasting.ability]))
   );
   const spellAttackBonus = computed(() =>
     formatSigned(

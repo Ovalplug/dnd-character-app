@@ -43,10 +43,12 @@
 
   async function createEncounter() {
     if (!encounterName.value.trim()) return;
+    const now = Date.now();
     const newEncounter = {
       id: uuidv4(),
       name: encounterName.value.trim(),
-      updatedAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
       monsters: [],
       players: [],
     };

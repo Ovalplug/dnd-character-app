@@ -16,10 +16,7 @@ import type {
   Trap,
 } from '../types';
 
-let datasets: any[] = [];
-export let allData: any[] = [];
-
-function aggregate<T>(key: string): T[] {
+function aggregate<T>(key: string, datasets: any[]): T[] {
   return datasets.flatMap((src: any) => src[key] ?? []) as T[];
 }
 
@@ -147,8 +144,10 @@ function aggregateSpells(datasets: any[]) {
   datasets.forEach(data => {
     if (data.spells && Array.isArray(data.spells) && data.spells.length > 0) {
       data.spells.forEach((spell: any) => {
-        // Ignore spells whose source contains a number
-        const source = spell.source || spell.cource;
+        // Filter out 2024-edition reprints by excluding sources containing digits.
+        // 2024 reprints have source tags like "2024PHB" which contain digits,
+        // while original sources like "PHB", "DMG", etc. do not.
+        const source = spell.source;
         if (typeof source === 'string' && !/\d/.test(source)) {
           spells.push(spell);
         }
@@ -187,8 +186,9 @@ function mergeMonsterLegendaryGroups(monsters: Monster[], legendaryGroups: any[]
 export const useDataStore = defineStore('data', {
   state: () => ({
     loaded: false as boolean,
-    rawDatasets: datasets as any[],
-    sources: allData as any[],
+    loadErrors: [] as string[],
+    rawDatasets: [] as any[],
+    sources: [] as any[],
     feats: [] as Feat[],
     races: [] as any[],
     backgrounds: [] as any[],
@@ -276,37 +276,47 @@ export const useDataStore = defineStore('data', {
         )
       );
 
-      const results = await Promise.all(fetchTasks);
+      const results = await Promise.allSettled(fetchTasks);
+
+      // Collect successful results and track errors
+      const datasets: any[] = [];
+      this.loadErrors = [];
+
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          datasets.push(...result.value);
+        } else {
+          this.loadErrors.push(result.reason?.message || `Failed to load data file ${index}`);
+        }
+      });
 
       // All source files share the same shape (array of source objects), so merge them all
-      datasets = results.flat();
-      allData = datasets;
-
       this.rawDatasets = datasets;
-      this.feats = aggregate<Feat>('feats');
-      this.races = aggregate('races');
-      this.backgrounds = aggregate('backgrounds');
-      this.backgroundFluff = aggregate('backgroundFluff');
-      this.raceFluff = aggregate('raceFluff');
+      this.sources = datasets;
+      this.feats = aggregate<Feat>('feats', datasets);
+      this.races = aggregate('races', datasets);
+      this.backgrounds = aggregate('backgrounds', datasets);
+      this.backgroundFluff = aggregate('backgroundFluff', datasets);
+      this.raceFluff = aggregate('raceFluff', datasets);
       this.classes = aggregateClasses(datasets);
-      this.eInvocations = aggregate('eInvocations');
-      this.aInfusions = aggregate('aInfusions');
-      this.items = aggregate<Item>('items');
-      this.subclasses = aggregateSubclasses(allData);
+      this.eInvocations = aggregate('eInvocations', datasets);
+      this.aInfusions = aggregate('aInfusions', datasets);
+      this.items = aggregate<Item>('items', datasets);
+      this.subclasses = aggregateSubclasses(datasets);
       this.spells = aggregateSpells(datasets);
-      let monsters = aggregate<Monster>('monster');
-      this.legendaryGroups = aggregate('legendaryGroups');
+      let monsters = aggregate<Monster>('monster', datasets);
+      this.legendaryGroups = aggregate('legendaryGroups', datasets);
       // Merge legendary groups (which contain lairActions and regionalEffects) into monsters
       this.monsters = mergeMonsterLegendaryGroups(monsters, this.legendaryGroups);
-      this.monsterFluff = aggregate<MonsterFluff>('monsterFluff');
-      this.conditions = aggregate<ConditionsRules>('cond');
-      this.playerOptions = aggregate<PlayerOptions>('play');
-      this.actionRules = aggregate<ActionRules>('acti');
-      this.traps = aggregate<Trap>('trap');
-      this.diseases = aggregate<Diseases>('dise');
-      this.boons = aggregate<Boon>('boon');
-      this.hazards = aggregate<Hazard>('haza');
-      this.rules = aggregate<Rules>('rule');
+      this.monsterFluff = aggregate<MonsterFluff>('monsterFluff', datasets);
+      this.conditions = aggregate<ConditionsRules>('cond', datasets);
+      this.playerOptions = aggregate<PlayerOptions>('play', datasets);
+      this.actionRules = aggregate<ActionRules>('acti', datasets);
+      this.traps = aggregate<Trap>('trap', datasets);
+      this.diseases = aggregate<Diseases>('dise', datasets);
+      this.boons = aggregate<Boon>('boon', datasets);
+      this.hazards = aggregate<Hazard>('haza', datasets);
+      this.rules = aggregate<Rules>('rule', datasets);
       await this.loadSourceSettings();
       this.loaded = true;
     },
